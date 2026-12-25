@@ -66,13 +66,13 @@ describe("HTTP transport", () => {
     });
   });
 
-  it("initialize and tools/list return 30 read-only tools by default, even without credentials", async () => {
+  it("initialize and tools/list return 38 read-only tools by default, even without credentials", async () => {
     const { fetchImpl, calls } = mockWebSupportFetch();
     await withServer(fetchImpl, async (handle) => {
       const { client, transport } = await connectMcp(handle.port);
       try {
         const { tools } = await client.listTools();
-        expect(tools).toHaveLength(30);
+        expect(tools).toHaveLength(38);
         for (const tool of tools) {
           expect(tool.annotations?.readOnlyHint).toBe(true);
         }
@@ -84,13 +84,15 @@ describe("HTTP transport", () => {
     });
   });
 
-  it("lists 36 tools when X-WebSupport-Allow-Write is 1", async () => {
+  it("lists 46 tools when X-WebSupport-Allow-Write is 1", async () => {
     const { fetchImpl } = mockWebSupportFetch();
     await withServer(fetchImpl, async (handle) => {
       const { client, transport } = await connectMcp(handle.port, { "X-WebSupport-Allow-Write": "1" });
       try {
         const { tools } = await client.listTools();
-        expect(tools).toHaveLength(36);
+        expect(tools).toHaveLength(46);
+        expect(tools.map((t) => t.name)).toEqual(expect.arrayContaining(["websupport_mailbox_create", "websupport_mailbox_update"]));
+        expect(tools.map((t) => t.name)).not.toContain("websupport_mailbox_delete");
       } finally {
         await transport.close();
         await client.close();
@@ -98,7 +100,7 @@ describe("HTTP transport", () => {
     });
   });
 
-  it("lists 43 tools when write and destructive headers are both enabled", async () => {
+  it("lists 54 tools when write and destructive headers are both enabled", async () => {
     const { fetchImpl } = mockWebSupportFetch();
     await withServer(fetchImpl, async (handle) => {
       const { client, transport } = await connectMcp(handle.port, {
@@ -107,7 +109,8 @@ describe("HTTP transport", () => {
       });
       try {
         const { tools } = await client.listTools();
-        expect(tools).toHaveLength(43);
+        expect(tools).toHaveLength(54);
+        expect(tools.map((t) => t.name)).toEqual(expect.arrayContaining(["websupport_mailbox_delete"]));
       } finally {
         await transport.close();
         await client.close();
@@ -188,6 +191,69 @@ describe("HTTP transport", () => {
       if (previousSecret === undefined) delete process.env.WEBSUPPORT_API_SECRET;
       else process.env.WEBSUPPORT_API_SECRET = previousSecret;
     }
+  });
+
+  it("returns invoice PDF as an embedded resource over HTTP", async () => {
+    const pdf = Buffer.from("%PDF-1.4\n").toString("base64");
+    const { fetchImpl, calls } = mockWebSupportFetch({ id: "25000", pdf });
+    await withServer(fetchImpl, async (handle) => {
+      const { client, transport } = await connectMcp(handle.port, {
+        "X-WebSupport-API-Key": API_KEY,
+        "X-WebSupport-API-Secret": API_SECRET,
+      });
+      try {
+        const result = await client.callTool({ name: "websupport_invoice_pdf", arguments: { invoiceId: 25000 } });
+        expect(result.isError).toBeFalsy();
+        expect(calls[0]!.url).toBe("https://rest.websupport.sk/v1/user/self/invoice/25000/pdf");
+        const content = result.content as Array<{ type: string; text?: string; resource?: { uri: string; mimeType?: string; blob?: string } }>;
+        expect(content[0]?.type).toBe("text");
+        expect(content[0]?.text).toMatch(/Invoice 25000 PDF \(9 bytes\)/);
+        expect(content[0]?.text).not.toContain(pdf);
+        expect(content[1]).toMatchObject({
+          type: "resource",
+          resource: {
+            uri: "websupport://invoice/25000.pdf",
+            mimeType: "application/pdf",
+            blob: pdf,
+          },
+        });
+      } finally {
+        await transport.close();
+        await client.close();
+      }
+    });
+  });
+
+  it("refuses mailbox delete over HTTP unless confirm is true", async () => {
+    const { fetchImpl, calls } = mockWebSupportFetch({ status: "success" });
+    await withServer(fetchImpl, async (handle) => {
+      const { client, transport } = await connectMcp(handle.port, {
+        "X-WebSupport-API-Key": API_KEY,
+        "X-WebSupport-API-Secret": API_SECRET,
+        "X-WebSupport-Allow-Write": "1",
+        "X-WebSupport-Allow-Destructive": "1",
+      });
+      try {
+        const denied = await client.callTool({
+          name: "websupport_mailbox_delete",
+          arguments: { hostingId: 300000, domainId: 12345, mailboxId: 1234 },
+        });
+        expect(denied.isError).toBe(true);
+        expect(calls).toHaveLength(0);
+
+        const allowed = await client.callTool({
+          name: "websupport_mailbox_delete",
+          arguments: { hostingId: 300000, domainId: 12345, mailboxId: 1234, confirm: true },
+        });
+        expect(allowed.isError).toBeFalsy();
+        expect(calls).toHaveLength(1);
+        expect(calls[0]!.init.method).toBe("DELETE");
+        expect(calls[0]!.url).toBe("https://rest.websupport.sk/v1/user/self/hosting/300000/domain/12345/mailbox/1234");
+      } finally {
+        await transport.close();
+        await client.close();
+      }
+    });
   });
 
   it("rejects oversized POST bodies", async () => {

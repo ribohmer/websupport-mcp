@@ -1,7 +1,17 @@
 import { z } from "zod";
 import { pathSegment } from "../client.js";
 import { defineDestructiveTool, defineReadTool, defineWriteTool, type ToolDefinition } from "./types.js";
-import { confirmFlag, idString, pick, pickBody, requireConfirm, v1Pagination, v2Pagination } from "./common.js";
+import {
+  confirmFlag,
+  idString,
+  pick,
+  pickBody,
+  requireConfirm,
+  sizeStatsInterval,
+  statsInterval,
+  v1Pagination,
+  v2Pagination,
+} from "./common.js";
 
 const str = (v: unknown) => String(v);
 const hostingId = idString("Hosting ID or UUID (see websupport_hostings_list).");
@@ -49,6 +59,43 @@ const FTP_BODY_KEYS = [
   "ipCheck",
   "countries",
   "ips",
+  "note",
+] as const;
+
+const mailboxId = idString("Mailbox ID (see websupport_mailboxes_list).");
+const domainId = idString("Domain ID of the mailbox (domainId from websupport_mailboxes_list or websupport_mailbox_get).");
+const mailboxDomainPath = (args: Record<string, unknown>) =>
+  `/hosting/${hp(args)}/domain/${pathSegment(str(args.domainId), "domainId")}/mailbox`;
+
+const mailboxFields = {
+  password: z.string().min(1).optional().describe("Mailbox password."),
+  ipCheck: z.boolean().optional().describe("Restrict access to selected IP addresses. Default false."),
+  ips: z.array(z.string()).optional().describe("Allowed IPs, e.g. 1.2.3.4 or 1.2.3.0/24."),
+  countryCheck: z.boolean().optional().describe("Restrict access to selected countries. Default true on create."),
+  countries: z.array(z.string()).optional().describe("Allowed countries as ISO 3166-1 alpha-2 codes, e.g. SK, CZ."),
+  imapDisabled: z.boolean().optional().describe("Disable IMAP when true."),
+  pop3Disabled: z.boolean().optional().describe("Disable POP3 when true."),
+  note: z.string().optional().describe("Optional note."),
+};
+const MAILBOX_CREATE_KEYS = [
+  "email",
+  "password",
+  "ipCheck",
+  "ips",
+  "countryCheck",
+  "countries",
+  "imapDisabled",
+  "pop3Disabled",
+  "note",
+] as const;
+const MAILBOX_UPDATE_KEYS = [
+  "password",
+  "ipCheck",
+  "ips",
+  "countryCheck",
+  "countries",
+  "imapDisabled",
+  "pop3Disabled",
   "note",
 ] as const;
 
@@ -157,6 +204,83 @@ export const hostingTools: ToolDefinition[] = [
     handler: (args, client) =>
       client.get(client.userPath(`/hosting/${hp(args)}/db/${pathSegment(str(args.databaseId), "databaseId")}`)),
   }),
+  defineReadTool({
+    name: "websupport_database_users_list",
+    title: "List database users",
+    description: "Lists database users of a hosting (id, dbUser, domain, dbType).",
+    endpoint: "GET /v1/user/:id/hosting/:id/dbusers",
+    inputSchema: { hostingId },
+    handler: (args, client) => client.get(client.userPath(`/hosting/${hp(args)}/dbusers`)),
+  }),
+  defineReadTool({
+    name: "websupport_database_size_stats",
+    title: "Get database size stats",
+    description: "Returns database size history of one database, optionally for a chosen interval (day or hour) and length.",
+    endpoint: "GET /v1/user/:id/hosting/:id/db/:id/size-stats",
+    inputSchema: { hostingId, databaseId: idString("Database ID."), ...sizeStatsInterval },
+    handler: (args, client) =>
+      client.get(
+        client.userPath(`/hosting/${hp(args)}/db/${pathSegment(str(args.databaseId), "databaseId")}/size-stats`),
+        pick(args, ["interval", "length"]),
+      ),
+  }),
+  defineReadTool({
+    name: "websupport_database_cpu_stats",
+    title: "Get database CPU stats",
+    description:
+      "Returns database CPU and query statistics of one database, optionally for a chosen interval (day, hour or minute) and length.",
+    endpoint: "GET /v1/user/:id/hosting/:id/db/:id/cpu-stats",
+    inputSchema: { hostingId, databaseId: idString("Database ID."), ...statsInterval },
+    handler: (args, client) =>
+      client.get(
+        client.userPath(`/hosting/${hp(args)}/db/${pathSegment(str(args.databaseId), "databaseId")}/cpu-stats`),
+        pick(args, ["interval", "length"]),
+      ),
+  }),
+  defineReadTool({
+    name: "websupport_mailboxes_list",
+    title: "List mailboxes",
+    description: "Lists mailboxes of a hosting (id, email, domain, domainId, IMAP/POP3 and access flags). Passwords are not returned.",
+    endpoint: "GET /v1/user/:id/hosting/:id/mailbox",
+    inputSchema: { hostingId },
+    handler: (args, client) => client.get(client.userPath(`/hosting/${hp(args)}/mailbox`)),
+  }),
+  defineReadTool({
+    name: "websupport_mailbox_get",
+    title: "Get mailbox detail",
+    description: "Returns detail of one mailbox of a hosting. The password is not returned.",
+    endpoint: "GET /v1/user/:id/hosting/:id/mailbox/:id",
+    inputSchema: { hostingId, mailboxId },
+    handler: (args, client) =>
+      client.get(client.userPath(`/hosting/${hp(args)}/mailbox/${pathSegment(str(args.mailboxId), "mailboxId")}`)),
+  }),
+  defineReadTool({
+    name: "websupport_mail_size_stats",
+    title: "Get hosting mail size stats",
+    description:
+      "Returns email size history of a hosting (all domains), optionally for a chosen interval (day or hour) and length.",
+    endpoint: "GET /v1/user/:id/hosting/:id/mail/size-stats",
+    inputSchema: { hostingId, ...sizeStatsInterval },
+    handler: (args, client) =>
+      client.get(client.userPath(`/hosting/${hp(args)}/mail/size-stats`), pick(args, ["interval", "length"])),
+  }),
+  defineReadTool({
+    name: "websupport_mail_domain_size_stats",
+    title: "Get domain mail size stats",
+    description:
+      "Returns email size history of one domain on a hosting, optionally for a chosen interval (day or hour) and length.",
+    endpoint: "GET /v1/user/:id/hosting/:id/mail/:domain/size-stats",
+    inputSchema: {
+      hostingId,
+      domain: z.string().min(1).describe("Domain name, e.g. example.sk."),
+      ...sizeStatsInterval,
+    },
+    handler: (args, client) =>
+      client.get(
+        client.userPath(`/hosting/${hp(args)}/mail/${pathSegment(str(args.domain), "domain")}/size-stats`),
+        pick(args, ["interval", "length"]),
+      ),
+  }),
   defineWriteTool({
     name: "websupport_database_create",
     title: "Create database",
@@ -244,6 +368,61 @@ export const hostingTools: ToolDefinition[] = [
     handler: (args, client) => {
       requireConfirm(args, "websupport_ftp_account_delete");
       return client.delete(`${ftpPath(args)}/${pathSegment(str(args.ftpAccount), "ftpAccount")}`);
+    },
+  }),
+  defineWriteTool({
+    name: "websupport_mailbox_create",
+    title: "Create mailbox",
+    description:
+      "Creates a mailbox on a hosting domain (v1 POST). `email` is the local part only, e.g. foo for foo@example.sk. `domainId` is the numeric domain ID from the mailbox listing.",
+    endpoint: "POST /v1/user/:id/hosting/:id/domain/:id/mailbox",
+    annotations: { idempotentHint: false },
+    inputSchema: {
+      hostingId,
+      domainId,
+      ...mailboxFields,
+      email: z.string().min(1).describe("Mailbox local part, e.g. foo for foo@example.sk."),
+      password: z.string().min(1).describe("Mailbox password."),
+    },
+    handler: (args, client) =>
+      client.post(client.userPath(mailboxDomainPath(args)), pickBody(args, MAILBOX_CREATE_KEYS)),
+  }),
+  defineWriteTool({
+    name: "websupport_mailbox_update",
+    title: "Update mailbox",
+    description:
+      "Updates an existing mailbox (v1 POST, not PUT). `domainId` is the numeric domain ID from the mailbox listing.",
+    endpoint: "POST /v1/user/:id/hosting/:id/domain/:id/mailbox/:id",
+    annotations: { idempotentHint: true },
+    inputSchema: {
+      hostingId,
+      domainId,
+      mailboxId,
+      ...mailboxFields,
+    },
+    handler: (args, client) =>
+      client.post(
+        client.userPath(`${mailboxDomainPath(args)}/${pathSegment(str(args.mailboxId), "mailboxId")}`),
+        pickBody(args, MAILBOX_UPDATE_KEYS),
+      ),
+  }),
+  defineDestructiveTool({
+    name: "websupport_mailbox_delete",
+    title: "Delete mailbox",
+    description: "Deletes a mailbox of a hosting domain (v1 DELETE). Requires confirm: true.",
+    endpoint: "DELETE /v1/user/:id/hosting/:id/domain/:id/mailbox/:id",
+    annotations: { idempotentHint: true },
+    inputSchema: {
+      hostingId,
+      domainId,
+      mailboxId,
+      confirm: confirmFlag,
+    },
+    handler: (args, client) => {
+      requireConfirm(args, "websupport_mailbox_delete");
+      return client.delete(
+        client.userPath(`${mailboxDomainPath(args)}/${pathSegment(str(args.mailboxId), "mailboxId")}`),
+      );
     },
   }),
 ];

@@ -82,7 +82,7 @@ try {
   console.log("server stderr:", stderr.trim());
 
   const ok =
-    tools.length === 30 &&
+    tools.length === 38 &&
     notReadOnly.length === 0 &&
     badSchema.length === 0 &&
     call.result?.isError === true &&

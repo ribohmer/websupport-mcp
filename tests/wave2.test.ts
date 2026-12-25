@@ -36,9 +36,9 @@ function recordingClient(
 }
 
 describe("Wave 2 risk-tier gating", () => {
-  it("registers only the 30 read tools by default", () => {
+  it("registers only the 38 read tools by default", () => {
     expect(selectTools({ allowWrite: false, allowDestructive: false }).map((t) => t.name).sort()).toEqual(READ_NAMES);
-    expect(READ_NAMES).toHaveLength(30);
+    expect(READ_NAMES).toHaveLength(38);
   });
 
   it("adds write tools when WEBSUPPORT_ALLOW_WRITE=1", () => {
@@ -50,6 +50,8 @@ describe("Wave 2 risk-tier gating", () => {
       "websupport_dns_record_update",
       "websupport_ftp_account_create",
       "websupport_ftp_account_update",
+      "websupport_mailbox_create",
+      "websupport_mailbox_update",
       "websupport_vps_snapshot_create",
     ]);
   });
@@ -62,6 +64,7 @@ describe("Wave 2 risk-tier gating", () => {
       "websupport_database_delete",
       "websupport_dns_record_delete",
       "websupport_ftp_account_delete",
+      "websupport_mailbox_delete",
       "websupport_order_create",
       "websupport_vps_reboot",
       "websupport_vps_snapshot_delete",
@@ -179,6 +182,55 @@ describe("Wave 2 write tools (mocked fetch)", () => {
       body: { description: "my description" },
       dateHeader: "Date",
     },
+    {
+      name: "websupport_mailbox_create",
+      args: {
+        hostingId: 300000,
+        domainId: 12345,
+        email: "foonew",
+        password: "testpassword",
+        ipCheck: true,
+        ips: ["1.2.3.4", "8.8.8.8"],
+        countryCheck: true,
+        countries: ["SK", "CZ", "HU"],
+        note: "test",
+      },
+      url: "https://rest.websupport.sk/v1/user/self/hosting/300000/domain/12345/mailbox",
+      method: "POST",
+      body: {
+        email: "foonew",
+        password: "testpassword",
+        ipCheck: true,
+        ips: ["1.2.3.4", "8.8.8.8"],
+        countryCheck: true,
+        countries: ["SK", "CZ", "HU"],
+        note: "test",
+      },
+      dateHeader: "Date",
+    },
+    {
+      name: "websupport_mailbox_update",
+      args: {
+        hostingId: 300000,
+        domainId: 12345,
+        mailboxId: 1234,
+        password: "changedpassword",
+        ipCheck: false,
+        countryCheck: true,
+        countries: ["SK"],
+        note: "test update",
+      },
+      url: "https://rest.websupport.sk/v1/user/self/hosting/300000/domain/12345/mailbox/1234",
+      method: "POST",
+      body: {
+        password: "changedpassword",
+        ipCheck: false,
+        countryCheck: true,
+        countries: ["SK"],
+        note: "test update",
+      },
+      dateHeader: "Date",
+    },
   ];
 
   it.each(cases)("$name sends $method $url", async ({ name, args, url, method, body, status, dateHeader }) => {
@@ -205,6 +257,7 @@ describe("Wave 2 destructive confirmation gate", () => {
     { name: "websupport_dns_record_delete", args: { service: 12345, record: 9 } },
     { name: "websupport_database_delete", args: { hostingId: 1, databaseId: 239365 } },
     { name: "websupport_ftp_account_delete", args: { service: 77, ftpAccount: 3 } },
+    { name: "websupport_mailbox_delete", args: { hostingId: 300000, domainId: 12345, mailboxId: 1234 } },
     { name: "websupport_vps_reboot", args: { vpsId: 1 } },
     { name: "websupport_vps_snapshot_restore", args: { vpsId: 1, snapshotName: "vps.snapshot.1" } },
     { name: "websupport_vps_snapshot_delete", args: { vpsId: 1, snapshotName: "vps.snapshot.1" } },
@@ -247,6 +300,10 @@ describe("Wave 2 destructive confirmation gate", () => {
 
     await mcp.callTool({ name: "websupport_database_delete", arguments: { hostingId: 1, databaseId: 9, confirm: true } });
     await mcp.callTool({ name: "websupport_ftp_account_delete", arguments: { service: 77, ftpAccount: 3, confirm: true } });
+    await mcp.callTool({
+      name: "websupport_mailbox_delete",
+      arguments: { hostingId: 300000, domainId: 12345, mailboxId: 1234, confirm: true },
+    });
     await mcp.callTool({ name: "websupport_vps_reboot", arguments: { vpsId: "katalyzer", confirm: true } });
     await mcp.callTool({
       name: "websupport_vps_snapshot_restore",
@@ -260,6 +317,7 @@ describe("Wave 2 destructive confirmation gate", () => {
     expect(calls.map((c) => [c.init.method, c.url])).toEqual([
       ["DELETE", "https://rest.websupport.sk/v1/user/self/hosting/1/db/9"],
       ["DELETE", "https://rest.websupport.sk/v2/service/77/ftp-account/3"],
+      ["DELETE", "https://rest.websupport.sk/v1/user/self/hosting/300000/domain/12345/mailbox/1234"],
       ["PUT", "https://rest.websupport.sk/v1/user/self/vps/katalyzer/reboot"],
       ["POST", "https://rest.websupport.sk/v1/user/self/vps/1/snapshot/vps.snapshot.1"],
       ["DELETE", "https://rest.websupport.sk/v1/user/self/vps/1/snapshot/vps.snapshot.1"],

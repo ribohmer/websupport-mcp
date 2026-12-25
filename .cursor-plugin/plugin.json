@@ -2,7 +2,7 @@
   "name": "websupport-mcp",
   "displayName": "WebSupport",
   "version": "0.1.0",
-  "description": "Manage WebSupport DNS records, hosting, VPS, domains, services and invoices from your agent. Read-only by default; writes and deletes are opt-in. By RBH Technology.",
+  "description": "Unofficial community MCP connector by RBH Technology for WebSupport DNS records, hosting, mailboxes, VPS, domains, services and invoices. Read-only by default; writes and deletes are opt-in. Not affiliated with WebSupport.",
   "author": {
     "name": "RBH Technology",
     "url": "https://www.rbh.sk"
@@ -12,19 +12,19 @@
   "license": "MIT",
   "logo": "assets/logo.png",
   "mcpServers": "./mcp.json",
-  "keywords": ["websupport", "mcp", "dns", "hosting", "vps", "domains", "invoices", "slovakia"],
+  "keywords": ["websupport", "mcp", "dns", "hosting", "vps", "domains", "invoices", "mailboxes", "slovakia"],
   "variables": {
     "type": "object",
     "properties": {
       "WEBSUPPORT_API_KEY": {
         "type": "string",
         "title": "WebSupport API key",
-        "description": "Secret API identifier from WebAdmin → Zabezpečenie a prihlásenie → API autentifikácia → Identifikátor. Treat it as a password."
+        "description": "API Identifier from WebAdmin. Create it in 5 steps: https://admin.websupport.sk → Zabezpečenie a prihlásenie → API autentifikácia → Vytvoriť API kľúč; copy Identifikátor. Guide: https://www.websupport.sk/podpora/kb/api-keys/. Treat it as a password."
       },
       "WEBSUPPORT_API_SECRET": {
         "type": "string",
         "title": "WebSupport API secret",
-        "description": "Secret API key from WebAdmin → Zabezpečenie a prihlásenie → API autentifikácia → Tajný kľúč. Treat it as a password."
+        "description": "API Secret key from WebAdmin. Create it in 5 steps: https://admin.websupport.sk → Zabezpečenie a prihlásenie → API autentifikácia → Vytvoriť API kľúč; copy Tajný kľúč. Guide: https://www.websupport.sk/podpora/kb/api-keys/. Treat it as a password."
       },
       "WEBSUPPORT_ALLOW_WRITE": {
         "type": "string",

@@ -1,7 +1,7 @@
 {
   "name": "websupport-mcp",
   "version": "0.1.0",
-  "description": "MCP server for the WebSupport REST API (v1 + v2): DNS, hosting, VPS, domains, services and invoices.",
+  "description": "Unofficial community MCP connector by RBH Technology for the WebSupport REST API (v1 + v2): DNS, hosting, mailboxes, VPS, domains, services and invoices.",
   "type": "module",
   "license": "MIT",
   "author": {

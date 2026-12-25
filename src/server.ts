@@ -36,6 +36,7 @@ function safeJson(value: unknown): string {
 export async function runTool(tool: ToolDefinition, args: Record<string, unknown>, client: WebSupportClient): Promise<CallToolResult> {
   try {
     const result = await tool.handler(args ?? {}, client);
+    if (tool.formatResult) return tool.formatResult(result, args ?? {});
     return {
       content: [{ type: "text", text: JSON.stringify(result ?? null, null, 2) }],
     };

@@ -1,8 +1,8 @@
 # websupport-mcp
 
-By [RBH Technology](https://www.rbh.sk).
+This is an unofficial community MCP connector maintained by [RBH Technology](https://www.rbh.sk). It is not officially affiliated with WebSupport.
 
-MCP server for the [WebSupport REST API](https://rest.websupport.sk/docs) (v1 + v2), written in TypeScript (Node.js, ESM). This is a community open-source project and is not officially affiliated with WebSupport.
+MCP server for the [WebSupport REST API](https://rest.websupport.sk/docs) (v1 + v2), written in TypeScript (Node.js, ESM).
 
 Two transports are supported:
 
@@ -113,22 +113,25 @@ Verified from the official docs ([v1 intro](https://rest.websupport.sk/docs/v1.i
 - v2 uses the same HMAC-SHA1 Basic scheme as v1; only the date header name differs.
 - POST/PUT send `Content-Type: application/json`. Successful v2 writes and some v1 snapshot operations return HTTP 204 with an empty body.
 
-**Query string:** both intros show the query inside the canonical path in their prose example (`GET /v1/some/url?attributes=123&some=aaa 1548240417`), but every official code sample signs only `$path`, and the official v2 Swagger UI signs `url.pathname`, which excludes the query. This client signs the path **without** the query string. This has not been verified against a live account by this project.
+**Query string:** both intros show the query inside the canonical path in their prose example (`GET /v1/some/url?attributes=123&some=aaa 1548240417`), but every official code sample signs only `$path`, and the official v2 Swagger UI signs `url.pathname`, which excludes the query. This client signs the path **without** the query string. Signing without the query string has been verified against a live WebSupport account, including paginated v2 DNS list queries with `rowsPerPage=100`.
 
 ## Tools
 
-### Read (always registered)
+Default registration is **38 read-only tools**. Enabling writes adds 8 write tools (**46** total). Enabling writes and destructive access adds 8 destructive tools (**54** total).
+
+### Read (always registered) — 38 tools
 
 | Tool | Endpoint |
 |---|---|
 | `websupport_auth_check` | `GET /v2/check` |
 | `websupport_user_get` | `GET /v1/user/:id` |
+| `websupport_billing_profiles_list` | `GET /v1/user/:id/billing` (`page`, `pagesize`) |
 | `websupport_services_list` | `GET /v1/user/:id/service` |
 | `websupport_service_get` | `GET /v1/user/:id/service/:serviceId` |
 | `websupport_invoices_list` | `GET /v1/user/:userId/invoice` (`page`, `pagesize`) |
 | `websupport_invoice_get` | `GET /v1/user/:userId/invoice/:id` |
 | `websupport_invoice_get_by_order` | `GET /v1/user/:userId/invoice/by-order/:orderId` |
-| `websupport_invoice_pdf` | `GET /v1/user/:userId/invoice/:id/pdf` (base64 PDF) |
+| `websupport_invoice_pdf` | `GET /v1/user/:userId/invoice/:id/pdf` (embedded PDF resource + short text summary) |
 | `websupport_domain_check` | `POST /v1/order/:market/validate/domain` (public, validation only) |
 | `websupport_order_services_list` | `GET /v1/order/:market` (public) |
 | `websupport_zones_list` | `GET /v1/user/:id/zone` (`page`, `pagesize`) |
@@ -146,6 +149,13 @@ Verified from the official docs ([v1 intro](https://rest.websupport.sk/docs/v1.i
 | `websupport_ftp_account_get` | `GET /v2/service/{service}/ftp-account/{ftpAccount}` (`service` = numeric Hosting Assignment ID from `websupport_services_list`) |
 | `websupport_databases_list` | `GET /v1/user/:id/hosting/:id/db` |
 | `websupport_database_get` | `GET /v1/user/:id/hosting/:id/db/:id` |
+| `websupport_database_users_list` | `GET /v1/user/:id/hosting/:id/dbusers` |
+| `websupport_database_size_stats` | `GET /v1/user/:id/hosting/:id/db/:id/size-stats` (`interval` day/hour, `length`) |
+| `websupport_database_cpu_stats` | `GET /v1/user/:id/hosting/:id/db/:id/cpu-stats` (`interval` day/hour/minute, `length`) |
+| `websupport_mailboxes_list` | `GET /v1/user/:id/hosting/:id/mailbox` |
+| `websupport_mailbox_get` | `GET /v1/user/:id/hosting/:id/mailbox/:id` |
+| `websupport_mail_size_stats` | `GET /v1/user/:id/hosting/:id/mail/size-stats` (`interval` day/hour, `length`) |
+| `websupport_mail_domain_size_stats` | `GET /v1/user/:id/hosting/:id/mail/:domain/size-stats` (`interval` day/hour, `length`) |
 | `websupport_vps_list` | `GET /v1/user/:id/vps` |
 | `websupport_vps_get` | `GET /v1/user/:id/vps/:id-or-name` |
 | `websupport_vps_snapshots_list` | `GET /v1/user/:id/vps/:id-or-name/snapshot` |
@@ -154,7 +164,9 @@ Verified from the official docs ([v1 intro](https://rest.websupport.sk/docs/v1.i
 
 Read tools are annotated `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`.
 
-### Write (`WEBSUPPORT_ALLOW_WRITE=1`)
+`websupport_invoice_pdf` returns a short text summary (invoice ID and decoded byte size) plus the PDF as an MCP embedded resource (`type: "resource"`, `uri: websupport://invoice/<invoiceId>.pdf`, `mimeType: application/pdf`). The base64 payload stays in the resource blob so it is not stuffed into the model text context.
+
+### Write (`WEBSUPPORT_ALLOW_WRITE=1`) — 8 tools
 
 | Tool | Endpoint |
 |---|---|
@@ -163,17 +175,22 @@ Read tools are annotated `readOnlyHint: true`, `destructiveHint: false`, `idempo
 | `websupport_database_create` | `POST /v1/user/:id/hosting/:id/db` |
 | `websupport_ftp_account_create` | `POST /v2/service/{service}/ftp-account` |
 | `websupport_ftp_account_update` | `PUT /v2/service/{service}/ftp-account/{ftpAccount}` |
+| `websupport_mailbox_create` | `POST /v1/user/:id/hosting/:id/domain/:id/mailbox` |
+| `websupport_mailbox_update` | `POST /v1/user/:id/hosting/:id/domain/:id/mailbox/:id` (v1 uses POST, not PUT) |
 | `websupport_vps_snapshot_create` | `POST /v1/user/:id/vps/:id-or-name/snapshot` |
 
-Write tools are annotated `readOnlyHint: false`, `destructiveHint: false`. Creates use `idempotentHint: false`; PUT updates use `idempotentHint: true`.
+Write tools are annotated `readOnlyHint: false`, `destructiveHint: false`. Creates use `idempotentHint: false`; updates use `idempotentHint: true`.
 
-### Destructive (`WEBSUPPORT_ALLOW_WRITE=1` and `WEBSUPPORT_ALLOW_DESTRUCTIVE=1`)
+Mailbox create/update/delete need `domainId` from `websupport_mailboxes_list` or `websupport_mailbox_get`. Create `email` is the local part only (`foo` for `foo@example.sk`).
+
+### Destructive (`WEBSUPPORT_ALLOW_WRITE=1` and `WEBSUPPORT_ALLOW_DESTRUCTIVE=1`) — 8 tools
 
 | Tool | Endpoint |
 |---|---|
 | `websupport_dns_record_delete` | `DELETE /v2/service/{service}/dns/record/{record}` |
 | `websupport_database_delete` | `DELETE /v1/user/:id/hosting/:id/db/:id` |
 | `websupport_ftp_account_delete` | `DELETE /v2/service/{service}/ftp-account/{ftpAccount}` |
+| `websupport_mailbox_delete` | `DELETE /v1/user/:id/hosting/:id/domain/:id/mailbox/:id` |
 | `websupport_vps_reboot` | `PUT /v1/user/:id/vps/:id-or-name/reboot` |
 | `websupport_vps_snapshot_restore` | `POST /v1/user/:id/vps/:id-or-name/snapshot/:snapshot-name` |
 | `websupport_vps_snapshot_delete` | `DELETE /v1/user/:id/vps/:id-or-name/snapshot/:snapshot-name` |
@@ -201,9 +218,9 @@ src/
     types.ts        ToolDefinition, risk tiers, annotations
     registry.ts     tool list + tier gating policy
     common.ts       shared zod fragments, confirm gate
-    account.ts      account, services, invoices, domains, orders
+    account.ts      account, billing, services, invoices, domains, orders
     dns.ts          zones and DNS records
-    hosting.ts      hostings, vhosts, stats, FTP, databases
+    hosting.ts      hostings, vhosts, stats, FTP, databases, mailboxes
     vps.ts          VPS, snapshots, stats
 tests/              unit tests (vitest, mocked fetch, in-memory MCP transport)
 scripts/            stdio smoke test

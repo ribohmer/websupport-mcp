@@ -27,6 +27,7 @@ function recordingClient(env: Record<string, string | undefined> = ENV, response
 const EXPECTED_ENDPOINTS: Record<string, string> = {
   websupport_auth_check: "GET /v2/check",
   websupport_user_get: "GET /v1/user/:id",
+  websupport_billing_profiles_list: "GET /v1/user/:id/billing",
   websupport_services_list: "GET /v1/user/:id/service",
   websupport_service_get: "GET /v1/user/:id/service/:serviceId",
   websupport_invoices_list: "GET /v1/user/:userId/invoice",
@@ -50,6 +51,13 @@ const EXPECTED_ENDPOINTS: Record<string, string> = {
   websupport_ftp_account_get: "GET /v2/service/{service}/ftp-account/{ftpAccount}",
   websupport_databases_list: "GET /v1/user/:id/hosting/:id/db",
   websupport_database_get: "GET /v1/user/:id/hosting/:id/db/:id",
+  websupport_database_users_list: "GET /v1/user/:id/hosting/:id/dbusers",
+  websupport_database_size_stats: "GET /v1/user/:id/hosting/:id/db/:id/size-stats",
+  websupport_database_cpu_stats: "GET /v1/user/:id/hosting/:id/db/:id/cpu-stats",
+  websupport_mailboxes_list: "GET /v1/user/:id/hosting/:id/mailbox",
+  websupport_mailbox_get: "GET /v1/user/:id/hosting/:id/mailbox/:id",
+  websupport_mail_size_stats: "GET /v1/user/:id/hosting/:id/mail/size-stats",
+  websupport_mail_domain_size_stats: "GET /v1/user/:id/hosting/:id/mail/:domain/size-stats",
   websupport_vps_list: "GET /v1/user/:id/vps",
   websupport_vps_get: "GET /v1/user/:id/vps/:id-or-name",
   websupport_vps_snapshots_list: "GET /v1/user/:id/vps/:id-or-name/snapshot",
@@ -67,6 +75,9 @@ const WAVE2_ENDPOINTS: Record<string, string> = {
   websupport_ftp_account_create: "POST /v2/service/{service}/ftp-account",
   websupport_ftp_account_update: "PUT /v2/service/{service}/ftp-account/{ftpAccount}",
   websupport_ftp_account_delete: "DELETE /v2/service/{service}/ftp-account/{ftpAccount}",
+  websupport_mailbox_create: "POST /v1/user/:id/hosting/:id/domain/:id/mailbox",
+  websupport_mailbox_update: "POST /v1/user/:id/hosting/:id/domain/:id/mailbox/:id",
+  websupport_mailbox_delete: "DELETE /v1/user/:id/hosting/:id/domain/:id/mailbox/:id",
   websupport_vps_reboot: "PUT /v1/user/:id/vps/:id-or-name/reboot",
   websupport_vps_snapshot_create: "POST /v1/user/:id/vps/:id-or-name/snapshot",
   websupport_vps_snapshot_restore: "POST /v1/user/:id/vps/:id-or-name/snapshot/:snapshot-name",
@@ -81,7 +92,7 @@ describe("tool registry", () => {
 
   it("marks every Wave 1 tool as read tier with read-only annotations", () => {
     const readTools = ALL_TOOLS.filter((t) => t.risk === "read");
-    expect(readTools).toHaveLength(30);
+    expect(readTools).toHaveLength(38);
     for (const t of readTools) {
       expect(t.annotations.readOnlyHint).toBe(true);
       expect(t.annotations.destructiveHint).toBe(false);
@@ -149,7 +160,7 @@ describe("MCP server", () => {
     ["websupport_invoices_list", { page: 2, pagesize: 20 }, "https://rest.websupport.sk/v1/user/self/invoice?page=2&pagesize=20"],
     ["websupport_invoice_get", { invoiceId: "20000" }, "https://rest.websupport.sk/v1/user/self/invoice/20000"],
     ["websupport_invoice_get_by_order", { orderId: 5 }, "https://rest.websupport.sk/v1/user/self/invoice/by-order/5"],
-    ["websupport_invoice_pdf", { invoiceId: 25000 }, "https://rest.websupport.sk/v1/user/self/invoice/25000/pdf"],
+    ["websupport_billing_profiles_list", { page: 1, pagesize: 20 }, "https://rest.websupport.sk/v1/user/self/billing?page=1&pagesize=20"],
     ["websupport_zones_list", {}, "https://rest.websupport.sk/v1/user/self/zone"],
     ["websupport_zone_get", { domain: "example.sk" }, "https://rest.websupport.sk/v1/user/self/zone/example.sk"],
     ["websupport_dns_zone_get", { service: 12345 }, "https://rest.websupport.sk/v2/service/12345/dns/zone"],
@@ -169,6 +180,13 @@ describe("MCP server", () => {
     ["websupport_ftp_account_get", { service: 77, ftpAccount: 3 }, "https://rest.websupport.sk/v2/service/77/ftp-account/3"],
     ["websupport_databases_list", { hostingId: 1 }, "https://rest.websupport.sk/v1/user/self/hosting/1/db"],
     ["websupport_database_get", { hostingId: 1, databaseId: 239365 }, "https://rest.websupport.sk/v1/user/self/hosting/1/db/239365"],
+    ["websupport_database_users_list", { hostingId: 1 }, "https://rest.websupport.sk/v1/user/self/hosting/1/dbusers"],
+    ["websupport_database_size_stats", { hostingId: 1, databaseId: 239365, interval: "hour", length: 12 }, "https://rest.websupport.sk/v1/user/self/hosting/1/db/239365/size-stats?interval=hour&length=12"],
+    ["websupport_database_cpu_stats", { hostingId: 1, databaseId: 239365, interval: "minute", length: 5 }, "https://rest.websupport.sk/v1/user/self/hosting/1/db/239365/cpu-stats?interval=minute&length=5"],
+    ["websupport_mailboxes_list", { hostingId: 300000 }, "https://rest.websupport.sk/v1/user/self/hosting/300000/mailbox"],
+    ["websupport_mailbox_get", { hostingId: 300000, mailboxId: 1234 }, "https://rest.websupport.sk/v1/user/self/hosting/300000/mailbox/1234"],
+    ["websupport_mail_size_stats", { hostingId: 1, interval: "hour", length: 12 }, "https://rest.websupport.sk/v1/user/self/hosting/1/mail/size-stats?interval=hour&length=12"],
+    ["websupport_mail_domain_size_stats", { hostingId: 1, domain: "example.sk" }, "https://rest.websupport.sk/v1/user/self/hosting/1/mail/example.sk/size-stats"],
     ["websupport_vps_list", {}, "https://rest.websupport.sk/v1/user/self/vps"],
     ["websupport_vps_get", { vpsId: "katalyzer" }, "https://rest.websupport.sk/v1/user/self/vps/katalyzer"],
     ["websupport_vps_snapshots_list", { vpsId: 1 }, "https://rest.websupport.sk/v1/user/self/vps/1/snapshot"],
