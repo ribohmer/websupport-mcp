@@ -23,6 +23,8 @@ export interface WebSupportClientOptions {
   now?: () => number;
   timeoutMs?: number;
   userAgent?: string;
+  /** Appended to the missing-credentials error. Defaults to the stdio/env wording. */
+  missingCredentialsHint?: string;
 }
 
 export interface RequestOptions {
@@ -88,6 +90,7 @@ export class WebSupportClient {
   private readonly now: () => number;
   private readonly timeoutMs: number;
   private readonly userAgent: string;
+  private readonly missingCredentialsHint: string;
 
   constructor(options: WebSupportClientOptions = {}) {
     this.env = options.env ?? process.env;
@@ -96,6 +99,7 @@ export class WebSupportClient {
     this.now = options.now ?? (() => Math.floor(Date.now() / 1000));
     this.timeoutMs = options.timeoutMs ?? 30_000;
     this.userAgent = options.userAgent ?? "websupport-mcp/0.1.0";
+    this.missingCredentialsHint = options.missingCredentialsHint ?? "Set them in the MCP server environment.";
   }
 
   /** Resolves credentials from env. Throws a clear error only when a request actually needs them. */
@@ -105,7 +109,7 @@ export class WebSupportClient {
     const missing = [!apiKey && "WEBSUPPORT_API_KEY", !secret && "WEBSUPPORT_API_SECRET"].filter(Boolean);
     if (missing.length) {
       throw new WebSupportConfigError(
-        `Missing WebSupport credentials: ${missing.join(", ")}. Set them in the MCP server environment.`,
+        `Missing WebSupport credentials: ${missing.join(", ")}. ${this.missingCredentialsHint}`,
       );
     }
     return { apiKey: apiKey!, secret: secret! };

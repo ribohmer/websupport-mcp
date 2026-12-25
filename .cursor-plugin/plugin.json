@@ -1,0 +1,44 @@
+{
+  "name": "websupport-mcp",
+  "displayName": "WebSupport",
+  "version": "0.1.0",
+  "description": "Manage WebSupport DNS records, hosting, VPS, domains, services and invoices from your agent. Read-only by default; writes and deletes are opt-in. By RBH Technology.",
+  "author": {
+    "name": "RBH Technology",
+    "url": "https://www.rbh.sk"
+  },
+  "homepage": "https://www.rbh.sk",
+  "repository": "https://github.com/ribohmer/websupport-mcp",
+  "license": "MIT",
+  "logo": "assets/logo.png",
+  "mcpServers": "./mcp.json",
+  "keywords": ["websupport", "mcp", "dns", "hosting", "vps", "domains", "invoices", "slovakia"],
+  "variables": {
+    "type": "object",
+    "properties": {
+      "WEBSUPPORT_API_KEY": {
+        "type": "string",
+        "title": "WebSupport API key",
+        "description": "Secret API identifier from WebAdmin → Zabezpečenie a prihlásenie → API autentifikácia → Identifikátor. Treat it as a password."
+      },
+      "WEBSUPPORT_API_SECRET": {
+        "type": "string",
+        "title": "WebSupport API secret",
+        "description": "Secret API key from WebAdmin → Zabezpečenie a prihlásenie → API autentifikácia → Tajný kľúč. Treat it as a password."
+      },
+      "WEBSUPPORT_ALLOW_WRITE": {
+        "type": "string",
+        "title": "Allow write tools",
+        "description": "Optional. Leave empty for read-only access. Set to \"1\" to enable write tools.",
+        "default": ""
+      },
+      "WEBSUPPORT_ALLOW_DESTRUCTIVE": {
+        "type": "string",
+        "title": "Allow destructive tools",
+        "description": "Optional. Leave empty by default. Set to \"1\" together with WEBSUPPORT_ALLOW_WRITE=1 to enable destructive tools.",
+        "default": ""
+      }
+    },
+    "required": ["WEBSUPPORT_API_KEY", "WEBSUPPORT_API_SECRET"]
+  }
+}
