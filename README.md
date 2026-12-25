@@ -2,7 +2,7 @@
 
 MCP server for the [WebSupport REST API](https://rest.websupport.sk/docs) (v1 + v2), written in TypeScript (Node.js, ESM) and using the stdio transport.
 
-**Wave 1 contains read-only tools only.** The tool registry is tiered (`read` / `write` / `destructive`) so write and destructive tools can be added later behind explicit opt-in flags.
+**Default mode is read-only.** Write tools register only when `WEBSUPPORT_ALLOW_WRITE=1` (or `true`). Destructive tools register only when that write flag is set **and** `WEBSUPPORT_ALLOW_DESTRUCTIVE=1` (or `true`). Every destructive tool also requires `confirm: true` on the call.
 
 ## Requirements
 
@@ -34,8 +34,8 @@ Follow these steps to create the API key and secret used by this connector. Offi
 | `WEBSUPPORT_API_KEY` | yes, for authenticated tools | API key generated in the WebSupport admin |
 | `WEBSUPPORT_API_SECRET` | yes, for authenticated tools | API secret used to sign requests (never sent) |
 | `WEBSUPPORT_USER_ID` | no | User id for `/v1/user/:id/...` paths. Default `self`. |
-| `WEBSUPPORT_ALLOW_WRITE` | no | Reserved for future write tools (`1`/`true`). Has no effect in Wave 1. |
-| `WEBSUPPORT_ALLOW_DESTRUCTIVE` | no | Reserved for future destructive tools. Has no effect in Wave 1. |
+| `WEBSUPPORT_ALLOW_WRITE` | no | Set to `1` or `true` to register write tools. Unset by default. |
+| `WEBSUPPORT_ALLOW_DESTRUCTIVE` | no | Set to `1` or `true` to register destructive tools. Also requires `WEBSUPPORT_ALLOW_WRITE`. Unset by default. |
 
 Credentials are resolved lazily: the server starts and lists tools even without them, and a tool that needs them fails with a clear error when called. The two public domain tools (`websupport_domain_check`, `websupport_order_services_list`) work without credentials.
 
@@ -56,6 +56,15 @@ MCP client config:
 }
 ```
 
+To enable writes, add `"WEBSUPPORT_ALLOW_WRITE": "1"`. To also enable deletes, reboots, snapshot restore and paid orders, add `"WEBSUPPORT_ALLOW_DESTRUCTIVE": "1"` as well.
+
+## Safety
+
+- Leave both allow flags unset on a production account unless you intend to change it.
+- Destructive tools (`*_delete`, `websupport_vps_reboot`, `websupport_vps_snapshot_restore`, `websupport_order_create`) refuse to run unless `confirm` is `true`. The refusal happens before any HTTP request.
+- `websupport_order_create` defaults to `dryRun: true`, which sends `?dryRun=1` and only validates. A real paid order requires `dryRun: false` **and** `confirm: true`.
+- Unit tests mock `fetch`. Do not point write or destructive tools at a live production account while developing.
+
 ## Authentication
 
 Verified from the official docs ([v1 intro](https://rest.websupport.sk/docs/v1.intro), [v2 intro](https://rest.websupport.sk/v2/docs/intro)):
@@ -64,10 +73,13 @@ Verified from the official docs ([v1 intro](https://rest.websupport.sk/docs/v1.i
 - Canonical request: `{METHOD} {path} {unix timestamp}`, e.g. `GET /v1/user/self 1548240417`.
 - Date header with the same timestamp, ISO 8601 **basic** format in GMT: `YYYYMMDDTHHMMSSZ`. v1 uses `Date`, v2 uses `X-Date`.
 - v2 uses the same HMAC-SHA1 Basic scheme as v1; only the date header name differs.
+- POST/PUT send `Content-Type: application/json`. Successful v2 writes and some v1 snapshot operations return HTTP 204 with an empty body.
 
 **Query string:** both intros show the query inside the canonical path in their prose example (`GET /v1/some/url?attributes=123&some=aaa 1548240417`), but every official code sample signs only `$path`, and the official v2 Swagger UI signs `url.pathname`, which excludes the query. This client signs the path **without** the query string. This has not been verified against a live account by this project.
 
-## Tools (Wave 1, all read-only)
+## Tools
+
+### Read (always registered)
 
 | Tool | Endpoint |
 |---|---|
@@ -102,11 +114,40 @@ Verified from the official docs ([v1 intro](https://rest.websupport.sk/docs/v1.i
 | `websupport_vps_cpu_stats` | `GET /v1/user/:id/vps/:id-or-name/cpu-stats` (`interval`, `length`) |
 | `websupport_vps_traffic_stats` | `GET /v1/user/:id/vps/:id-or-name/traffic-stats` (`interval`, `length`) |
 
-Every tool is annotated `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`.
+Read tools are annotated `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`.
 
-For `websupport_dns_zone_get` and `websupport_dns_records_list`, `service` must be the **numeric service/zone ID** from `websupport_zones_list` or `websupport_services_list`. Passing a domain name returns HTTP 404 from WebSupport API v2; the numeric service ID returns HTTP 200.
+### Write (`WEBSUPPORT_ALLOW_WRITE=1`)
 
-For `websupport_ftp_accounts_list` and `websupport_ftp_account_get`, `service` must be the numeric **Hosting Assignment** service ID from `websupport_services_list` (for example where `serviceName === "Hosting Assignment"`). Do not use the parent `Hosting` pack ID from `websupport_hostings_list`; that ID returns HTTP 404 `SupportHostingStorage model not found`.
+| Tool | Endpoint |
+|---|---|
+| `websupport_dns_record_create` | `POST /v2/service/{service}/dns/record` |
+| `websupport_dns_record_update` | `PUT /v2/service/{service}/dns/record/{record}` |
+| `websupport_database_create` | `POST /v1/user/:id/hosting/:id/db` |
+| `websupport_ftp_account_create` | `POST /v2/service/{service}/ftp-account` |
+| `websupport_ftp_account_update` | `PUT /v2/service/{service}/ftp-account/{ftpAccount}` |
+| `websupport_vps_snapshot_create` | `POST /v1/user/:id/vps/:id-or-name/snapshot` |
+
+Write tools are annotated `readOnlyHint: false`, `destructiveHint: false`. Creates use `idempotentHint: false`; PUT updates use `idempotentHint: true`.
+
+### Destructive (`WEBSUPPORT_ALLOW_WRITE=1` and `WEBSUPPORT_ALLOW_DESTRUCTIVE=1`)
+
+| Tool | Endpoint |
+|---|---|
+| `websupport_dns_record_delete` | `DELETE /v2/service/{service}/dns/record/{record}` |
+| `websupport_database_delete` | `DELETE /v1/user/:id/hosting/:id/db/:id` |
+| `websupport_ftp_account_delete` | `DELETE /v2/service/{service}/ftp-account/{ftpAccount}` |
+| `websupport_vps_reboot` | `PUT /v1/user/:id/vps/:id-or-name/reboot` |
+| `websupport_vps_snapshot_restore` | `POST /v1/user/:id/vps/:id-or-name/snapshot/:snapshot-name` |
+| `websupport_vps_snapshot_delete` | `DELETE /v1/user/:id/vps/:id-or-name/snapshot/:snapshot-name` |
+| `websupport_order_create` | `POST /v1/user/:id/order` (`?dryRun=1` by default) |
+
+Destructive tools are annotated `readOnlyHint: false`, `destructiveHint: true`. Deletes use `idempotentHint: true`; reboot, snapshot restore and order create use `idempotentHint: false`. Each of these tools requires `confirm: true`, except `websupport_order_create` when `dryRun` is true (the default).
+
+For `websupport_dns_zone_get`, `websupport_dns_records_list` and the DNS write/delete tools, `service` must be the **numeric service/zone ID** from `websupport_zones_list` or `websupport_services_list`. Passing a domain name returns HTTP 404 from WebSupport API v2; the numeric service ID returns HTTP 200.
+
+For FTP v2 tools, `service` must be the numeric **Hosting Assignment** service ID from `websupport_services_list` (for example where `serviceName === "Hosting Assignment"`). Do not use the parent `Hosting` pack ID from `websupport_hostings_list`; that ID returns HTTP 404 `SupportHostingStorage model not found`.
+
+DNS create/update fields follow the official v2 OpenAPI schemas (`CreateRecordRequest`, `UpdateRecordRequest`): `type`, `name`, `content`, `ttl`, `priority`, `port`, `weight`. FTP create/update fields follow `CreateFtpAccountRequest` / `UpdateFtpAccountRequest`.
 
 ## Project layout
 
@@ -118,10 +159,10 @@ src/
   client.ts         WebSupportClient, query serialization, lazy credentials
   errors.ts         WebSupportApiError, WebSupportConfigError
   tools/
-    types.ts        ToolDefinition, risk tiers, read-only annotations
+    types.ts        ToolDefinition, risk tiers, annotations
     registry.ts     tool list + tier gating policy
-    common.ts       shared zod fragments
-    account.ts      account, services, invoices, domains
+    common.ts       shared zod fragments, confirm gate
+    account.ts      account, services, invoices, domains, orders
     dns.ts          zones and DNS records
     hosting.ts      hostings, vhosts, stats, FTP, databases
     vps.ts          VPS, snapshots, stats
@@ -129,6 +170,6 @@ tests/              unit tests (vitest, mocked fetch, in-memory MCP transport)
 scripts/            stdio smoke test
 ```
 
-## Adding write tools later
+## Risk tiers
 
-Give a tool `risk: "write"` or `risk: "destructive"`. `selectTools()` registers it only when the matching env flag is set, so it is otherwise invisible in `tools/list`. Destructive tools should additionally require a per-call `confirm: true` argument.
+`selectTools()` registers a tool only when its tier is enabled, so disabled tools are invisible in `tools/list` and cannot be called. Destructive tools additionally require writes to be enabled, and every destructive handler refuses the call unless `confirm` is `true`.

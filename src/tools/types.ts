@@ -36,6 +36,20 @@ export const READ_ONLY_ANNOTATIONS: ToolAnnotations = {
   openWorldHint: true,
 };
 
+export const WRITE_ANNOTATIONS: ToolAnnotations = {
+  readOnlyHint: false,
+  destructiveHint: false,
+  idempotentHint: false,
+  openWorldHint: true,
+};
+
+export const DESTRUCTIVE_ANNOTATIONS: ToolAnnotations = {
+  readOnlyHint: false,
+  destructiveHint: true,
+  idempotentHint: false,
+  openWorldHint: true,
+};
+
 /** Helper that pins Wave 1 tools to the read tier and read-only annotations. */
 export function defineReadTool<Shape extends ZodRawShape>(
   def: Omit<ToolDefinition<Shape>, "risk" | "annotations"> & { annotations?: ToolAnnotations },
@@ -44,5 +58,27 @@ export function defineReadTool<Shape extends ZodRawShape>(
     ...def,
     risk: "read",
     annotations: { title: def.title, ...READ_ONLY_ANNOTATIONS, ...def.annotations },
+  };
+}
+
+/** Helper that pins a tool to the write tier. Override `idempotentHint` for PUT updates. */
+export function defineWriteTool<Shape extends ZodRawShape>(
+  def: Omit<ToolDefinition<Shape>, "risk" | "annotations"> & { annotations?: ToolAnnotations },
+): ToolDefinition<Shape> {
+  return {
+    ...def,
+    risk: "write",
+    annotations: { title: def.title, ...WRITE_ANNOTATIONS, ...def.annotations },
+  };
+}
+
+/** Helper that pins a tool to the destructive tier. Callers must still enforce `confirm: true`. */
+export function defineDestructiveTool<Shape extends ZodRawShape>(
+  def: Omit<ToolDefinition<Shape>, "risk" | "annotations"> & { annotations?: ToolAnnotations },
+): ToolDefinition<Shape> {
+  return {
+    ...def,
+    risk: "destructive",
+    annotations: { title: def.title, ...DESTRUCTIVE_ANNOTATIONS, ...def.annotations },
   };
 }

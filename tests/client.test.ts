@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { WebSupportClient, buildQueryString, pathSegment } from "../src/client.js";
+import { hmacSha1Hex } from "../src/auth.js";
 import { WebSupportApiError, WebSupportConfigError } from "../src/errors.js";
 
 const ENV = { WEBSUPPORT_API_KEY: "ak48l3h7-ak5d-qn4t-p8gc-b6fs8c3l", WEBSUPPORT_API_SECRET: "ajvkeo3y82ndsu2smvxy3o36496dcascksldncsq" };
@@ -82,6 +83,28 @@ describe("WebSupportClient request construction", () => {
     expect(h.Date).toBeUndefined();
     expect(h["Content-Type"]).toBe("application/json");
     expect(calls[0]!.init.body).toBe('{"domain":"example.sk"}');
+  });
+
+  it("signs POST, PUT and DELETE with the method in the canonical request and sends a JSON body", async () => {
+    const { fn, calls } = mockFetch(204, null as unknown as string);
+    const c = new WebSupportClient({ env: ENV, fetch: fn, now: () => TS });
+    expect(await c.post("/v1/user/self/order", { services: [{ type: "domain", domain: "example.sk" }] }, { dryRun: 1 })).toBeNull();
+    expect(await c.put("/v2/service/12345/dns/record/9", { name: "@", content: "1.2.3.4" })).toBeNull();
+    expect(await c.delete("/v2/service/12345/dns/record/9")).toBeNull();
+
+    expect(calls.map((c) => c.init.method)).toEqual(["POST", "PUT", "DELETE"]);
+    expect(calls[0]!.url).toBe("https://rest.websupport.sk/v1/user/self/order?dryRun=1");
+    expect(headersOf(calls[0]!.init).Date).toBe("20190123T104657Z");
+    expect(headersOf(calls[0]!.init)["Content-Type"]).toBe("application/json");
+    expect(calls[0]!.init.body).toBe('{"services":[{"type":"domain","domain":"example.sk"}]}');
+    expect(headersOf(calls[1]!.init)["X-Date"]).toBe("20190123T104657Z");
+    expect(headersOf(calls[1]!.init)["Content-Type"]).toBe("application/json");
+    expect(calls[1]!.init.body).toBe('{"name":"@","content":"1.2.3.4"}');
+    expect(headersOf(calls[2]!.init)["X-Date"]).toBe("20190123T104657Z");
+    expect(calls[2]!.init.body).toBeUndefined();
+
+    const postAuth = Buffer.from(headersOf(calls[0]!.init).Authorization!.replace("Basic ", ""), "base64").toString("utf8");
+    expect(postAuth.split(":")[1]).toBe(hmacSha1Hex(ENV.WEBSUPPORT_API_SECRET, "POST /v1/user/self/order 1548240417"));
   });
 
   it("supports a custom base URL", () => {

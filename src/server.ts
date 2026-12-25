@@ -47,6 +47,18 @@ export async function runTool(tool: ToolDefinition, args: Record<string, unknown
   }
 }
 
+function serverInstructions(policy: ToolPolicy): string {
+  if (!policy.allowWrite && !policy.allowDestructive) {
+    return "Read-only access to the WebSupport REST API. Write and destructive tools stay unregistered unless WEBSUPPORT_ALLOW_WRITE / WEBSUPPORT_ALLOW_DESTRUCTIVE are enabled.";
+  }
+  const parts = ["Access to the WebSupport REST API."];
+  if (policy.allowWrite) parts.push("Write tools are enabled.");
+  if (policy.allowWrite && policy.allowDestructive) {
+    parts.push("Destructive tools are enabled and require confirm: true. Order create defaults to dryRun: true.");
+  }
+  return parts.join(" ");
+}
+
 export function createServer(options: CreateServerOptions = {}): { server: McpServer; tools: ToolDefinition[] } {
   const env = options.env ?? process.env;
   const client = options.client ?? new WebSupportClient({ env });
@@ -56,8 +68,7 @@ export function createServer(options: CreateServerOptions = {}): { server: McpSe
   const server = new McpServer(
     { name: SERVER_NAME, version: SERVER_VERSION },
     {
-      instructions:
-        "Read-only access to the WebSupport REST API. Wave 1 exposes only read tools; no tool modifies the account.",
+      instructions: serverInstructions(policy),
     },
   );
 
