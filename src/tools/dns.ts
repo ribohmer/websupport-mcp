@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { pathSegment, type Query } from "../client.js";
 import { defineReadTool, type ToolDefinition } from "./types.js";
-import { pick, v1Pagination, v2Pagination } from "./common.js";
+import { idString, pick, v1Pagination, v2Pagination } from "./common.js";
 
 const str = (v: unknown) => String(v);
 
@@ -11,13 +11,10 @@ export const DNS_RECORD_TYPES = [
 /** Record types accepted by the v2 list filter (the spec omits DNSSEC and NS here). */
 export const DNS_FILTER_TYPES = DNS_RECORD_TYPES.filter((t) => t !== "DNSSEC" && t !== "NS");
 
-const service = z
-  .string()
-  .min(1)
-  .describe(
-    "Numeric service/zone ID of the DNS zone (from websupport_zones_list or websupport_services_list). " +
-      "Must be the numeric ID, not the domain name: WebSupport API v2 returns 404 for a domain name and 200 for the numeric service ID.",
-  );
+const service = idString(
+  "Numeric service/zone ID of the DNS zone (from websupport_zones_list or websupport_services_list). " +
+    "Must be the numeric ID, not the domain name: WebSupport API v2 returns 404 for a domain name and 200 for the numeric service ID.",
+);
 
 export const dnsTools: ToolDefinition[] = [
   defineReadTool({

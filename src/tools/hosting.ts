@@ -1,10 +1,14 @@
-import { z } from "zod";
 import { pathSegment } from "../client.js";
 import { defineReadTool, type ToolDefinition } from "./types.js";
 import { idString, pick, v1Pagination, v2Pagination } from "./common.js";
 
 const str = (v: unknown) => String(v);
 const hostingId = idString("Hosting ID or UUID (see websupport_hostings_list).");
+const ftpService = idString(
+  "Numeric Hosting Assignment service ID from websupport_services_list (e.g. where serviceName === \"Hosting Assignment\"). " +
+    "Must be the Hosting Assignment ID, not the parent Hosting pack ID from websupport_hostings_list: " +
+    "the parent pack ID returns HTTP 404 SupportHostingStorage model not found.",
+);
 const hp = (args: Record<string, unknown>) => pathSegment(str(args.hostingId), "hostingId");
 
 export const hostingTools: ToolDefinition[] = [
@@ -72,7 +76,7 @@ export const hostingTools: ToolDefinition[] = [
       "Lists FTP accounts of a hosting service with pagination (v2 API; the v1 FTP listing is deprecated). Passwords are not part of the response.",
     endpoint: "GET /v2/service/{service}/ftp-account",
     inputSchema: {
-      service: z.string().min(1).describe("Hosting service identifier as used by the v2 API."),
+      service: ftpService,
       ...v2Pagination,
     },
     handler: (args, client) =>
@@ -87,7 +91,7 @@ export const hostingTools: ToolDefinition[] = [
     description: "Returns detail of one FTP account of a hosting service (v2 API).",
     endpoint: "GET /v2/service/{service}/ftp-account/{ftpAccount}",
     inputSchema: {
-      service: z.string().min(1).describe("Hosting service identifier as used by the v2 API."),
+      service: ftpService,
       ftpAccount: idString("FTP account ID."),
     },
     handler: (args, client) =>

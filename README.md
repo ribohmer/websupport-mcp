@@ -92,8 +92,8 @@ Verified from the official docs ([v1 intro](https://rest.websupport.sk/docs/v1.i
 | `websupport_hosting_size_stats` | `GET /v1/user/:id/hosting/:id/size-stats` |
 | `websupport_hosting_domain_stats` | `GET /v1/user/:id/hosting/:id/domain-stats` |
 | `websupport_hosting_ftp_stats` | `GET /v1/user/:id/hosting/:id/ftp-stats` |
-| `websupport_ftp_accounts_list` | `GET /v2/service/{service}/ftp-account` (paging, sorting) |
-| `websupport_ftp_account_get` | `GET /v2/service/{service}/ftp-account/{ftpAccount}` |
+| `websupport_ftp_accounts_list` | `GET /v2/service/{service}/ftp-account` (paging, sorting; `service` = numeric Hosting Assignment ID from `websupport_services_list`) |
+| `websupport_ftp_account_get` | `GET /v2/service/{service}/ftp-account/{ftpAccount}` (`service` = numeric Hosting Assignment ID from `websupport_services_list`) |
 | `websupport_databases_list` | `GET /v1/user/:id/hosting/:id/db` |
 | `websupport_database_get` | `GET /v1/user/:id/hosting/:id/db/:id` |
 | `websupport_vps_list` | `GET /v1/user/:id/vps` |
@@ -105,6 +105,8 @@ Verified from the official docs ([v1 intro](https://rest.websupport.sk/docs/v1.i
 Every tool is annotated `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`.
 
 For `websupport_dns_zone_get` and `websupport_dns_records_list`, `service` must be the **numeric service/zone ID** from `websupport_zones_list` or `websupport_services_list`. Passing a domain name returns HTTP 404 from WebSupport API v2; the numeric service ID returns HTTP 200.
+
+For `websupport_ftp_accounts_list` and `websupport_ftp_account_get`, `service` must be the numeric **Hosting Assignment** service ID from `websupport_services_list` (for example where `serviceName === "Hosting Assignment"`). Do not use the parent `Hosting` pack ID from `websupport_hostings_list`; that ID returns HTTP 404 `SupportHostingStorage model not found`.
 
 ## Project layout
 
