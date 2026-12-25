@@ -4,6 +4,25 @@
   "description": "MCP server for the WebSupport REST API (v1 + v2): DNS, hosting, VPS, domains, services and invoices.",
   "type": "module",
   "license": "MIT",
+  "author": {
+    "name": "RBH Technology",
+    "url": "https://www.rbh.sk"
+  },
+  "homepage": "https://www.rbh.sk",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ribohmer/websupport-mcp.git"
+  },
+  "keywords": [
+    "websupport",
+    "mcp",
+    "dns",
+    "hosting",
+    "vps",
+    "domains",
+    "invoices",
+    "slovakia"
+  ],
   "engines": {
     "node": ">=20"
   },
@@ -20,7 +39,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.tests.json --noEmit",
     "test": "vitest run",
     "smoke": "npm run build && node scripts/smoke-stdio.mjs",
-    "start": "node dist/index.js"
+    "start": "node dist/index.js",
+    "start:http": "node dist/http.js"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",

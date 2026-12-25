@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "websupport": {
+      "type": "http",
+      "url": "https://websupport-mcp.rbh.sk/mcp",
+      "headers": {
+        "X-WebSupport-API-Key": "${WEBSUPPORT_API_KEY}",
+        "X-WebSupport-API-Secret": "${WEBSUPPORT_API_SECRET}",
+        "X-WebSupport-Allow-Write": "${WEBSUPPORT_ALLOW_WRITE}",
+        "X-WebSupport-Allow-Destructive": "${WEBSUPPORT_ALLOW_DESTRUCTIVE}"
+      }
+    }
+  }
+}

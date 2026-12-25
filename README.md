@@ -1,8 +1,15 @@
 # websupport-mcp
 
-MCP server for the [WebSupport REST API](https://rest.websupport.sk/docs) (v1 + v2), written in TypeScript (Node.js, ESM) and using the stdio transport.
+By [RBH Technology](https://www.rbh.sk).
 
-**Default mode is read-only.** Write tools register only when `WEBSUPPORT_ALLOW_WRITE=1` (or `true`). Destructive tools register only when that write flag is set **and** `WEBSUPPORT_ALLOW_DESTRUCTIVE=1` (or `true`). Every destructive tool also requires `confirm: true` on the call.
+MCP server for the [WebSupport REST API](https://rest.websupport.sk/docs) (v1 + v2), written in TypeScript (Node.js, ESM). This is a community open-source project and is not officially affiliated with WebSupport.
+
+Two transports are supported:
+
+- **Remote HTTPS** (`https://websupport-mcp.rbh.sk/mcp`) — stateless Streamable HTTP, zero key storage, Marketplace-ready.
+- **Local stdio** — the original process transport for desktop MCP clients.
+
+**Default mode is read-only.** Write tools register only when writes are enabled (`WEBSUPPORT_ALLOW_WRITE=1` / `true` for stdio, or `X-WebSupport-Allow-Write: 1` / `true` for remote HTTPS). Destructive tools register only when writes are enabled **and** destructive access is enabled (`WEBSUPPORT_ALLOW_DESTRUCTIVE` or `X-WebSupport-Allow-Destructive`). Every destructive tool also requires `confirm: true` on the call.
 
 ## Requirements
 
@@ -39,6 +46,13 @@ Follow these steps to create the API key and secret used by this connector. Offi
 
 Credentials are resolved lazily: the server starts and lists tools even without them, and a tool that needs them fails with a clear error when called. The two public domain tools (`websupport_domain_check`, `websupport_order_services_list`) work without credentials.
 
+### Local stdio
+
+```bash
+npm run build
+npm start
+```
+
 MCP client config:
 
 ```json
@@ -57,6 +71,30 @@ MCP client config:
 ```
 
 To enable writes, add `"WEBSUPPORT_ALLOW_WRITE": "1"`. To also enable deletes, reboots, snapshot restore and paid orders, add `"WEBSUPPORT_ALLOW_DESTRUCTIVE": "1"` as well.
+
+### Remote HTTPS (Streamable HTTP)
+
+The hosted Marketplace endpoint is `https://websupport-mcp.rbh.sk/mcp`. Each request is independent: credentials are read from HTTP headers and are never stored, cached, or logged.
+
+| Header | Required | Description |
+|---|---|---|
+| `X-WebSupport-API-Key` | for authenticated tools | Same value as `WEBSUPPORT_API_KEY` |
+| `X-WebSupport-API-Secret` | for authenticated tools | Same value as `WEBSUPPORT_API_SECRET` |
+| `X-WebSupport-Allow-Write` | no | `1` or `true` enables write tools |
+| `X-WebSupport-Allow-Destructive` | no | `1` or `true` together with allow-write enables destructive tools |
+
+`initialize` and `tools/list` succeed without credentials so a client can inspect tools during setup. Authenticated tool calls without headers return a clear missing-credentials error. The API base URL is never taken from request headers.
+
+Run the same server locally:
+
+```bash
+npm run build
+HOST=0.0.0.0 PORT=8080 npm run start:http
+```
+
+`GET /health` returns `{ "status": "ok", "service": "websupport-mcp", "version": "0.1.0" }`. Optional process env: `WEBSUPPORT_API_BASE_URL` (https only; defaults to `https://rest.websupport.sk`).
+
+Marketplace / Grok Bot plugin config lives in `.cursor-plugin/plugin.json` and `mcp.json`.
 
 ## Safety
 
@@ -154,6 +192,7 @@ DNS create/update fields follow the official v2 OpenAPI schemas (`CreateRecordRe
 ```
 src/
   index.ts          stdio entrypoint
+  http.ts           stateless Streamable HTTP entrypoint
   server.ts         MCP server, tool registration, error mapping
   auth.ts           HMAC-SHA1 signing, date header
   client.ts         WebSupportClient, query serialization, lazy credentials
