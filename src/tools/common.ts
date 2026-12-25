@@ -16,9 +16,15 @@ export const v2Pagination = {
   descending: z.boolean().optional().describe("Sort descending when true."),
 };
 
-/** Stats interval parameters documented for VPS cpu/traffic stats. */
+/** Stats interval parameters documented for VPS cpu/traffic stats and database CPU stats. */
 export const statsInterval = {
   interval: z.enum(["day", "hour", "minute"]).optional().describe("Measurement interval: day, hour or minute."),
+  length: z.number().int().min(1).optional().describe("Number of measurements to return."),
+};
+
+/** Size-history interval documented for mail size and database size stats (`day` or `hour` only). */
+export const sizeStatsInterval = {
+  interval: z.enum(["day", "hour"]).optional().describe("Measurement interval: day or hour."),
   length: z.number().int().min(1).optional().describe("Number of measurements to return."),
 };
 

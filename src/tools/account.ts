@@ -1,9 +1,41 @@
 import { z } from "zod";
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { pathSegment } from "../client.js";
+import { WebSupportConfigError } from "../errors.js";
 import { defineDestructiveTool, defineReadTool, type ToolDefinition } from "./types.js";
 import { idString, optionalConfirmFlag, pick, requireConfirm, v1Pagination } from "./common.js";
 
 const str = (v: unknown) => String(v);
+
+/** Turns the v1 `{ id, pdf }` invoice payload into a short summary plus an embedded PDF resource. */
+export function formatInvoicePdfResult(result: unknown, args: Record<string, unknown>): CallToolResult {
+  if (!result || typeof result !== "object") {
+    throw new WebSupportConfigError("Invoice PDF response was empty or not a JSON object.");
+  }
+  const body = result as { id?: unknown; pdf?: unknown };
+  const pdf = typeof body.pdf === "string" ? body.pdf.replace(/\s+/g, "") : "";
+  if (!pdf) {
+    throw new WebSupportConfigError("Invoice PDF response did not include a base64 `pdf` field.");
+  }
+  const invoiceId = body.id !== undefined && body.id !== null && String(body.id).trim() ? String(body.id) : str(args.invoiceId);
+  const bytes = Buffer.from(pdf, "base64").byteLength;
+  return {
+    content: [
+      {
+        type: "text",
+        text: `Invoice ${invoiceId} PDF (${bytes} bytes). The file is attached as an embedded application/pdf resource.`,
+      },
+      {
+        type: "resource",
+        resource: {
+          uri: `websupport://invoice/${invoiceId}.pdf`,
+          mimeType: "application/pdf",
+          blob: pdf,
+        },
+      },
+    ],
+  };
+}
 
 export const accountTools: ToolDefinition[] = [
   defineReadTool({
@@ -22,6 +54,14 @@ export const accountTools: ToolDefinition[] = [
     endpoint: "GET /v1/user/:id",
     inputSchema: {},
     handler: (_args, client) => client.get(client.userPath()),
+  }),
+  defineReadTool({
+    name: "websupport_billing_profiles_list",
+    title: "List billing profiles",
+    description: "Lists billing profiles of the account (id, profile name, default flag, address and tax identifiers).",
+    endpoint: "GET /v1/user/:id/billing",
+    inputSchema: { ...v1Pagination },
+    handler: (args, client) => client.get(client.userPath("/billing"), pick(args, ["page", "pagesize"])),
   }),
   defineReadTool({
     name: "websupport_services_list",
@@ -67,13 +107,15 @@ export const accountTools: ToolDefinition[] = [
   }),
   defineReadTool({
     name: "websupport_invoice_pdf",
-    title: "Get invoice PDF (base64)",
+    title: "Get invoice PDF",
     description:
-      "Returns an invoice PDF as base64 (JSON { id, pdf }). The PDF can be large; prefer it only when the file is needed.",
+      "Downloads an invoice PDF. Returns a short text summary (invoice ID and decoded byte size) plus the PDF as an MCP embedded resource " +
+      "(uri websupport://invoice/<invoiceId>.pdf, mimeType application/pdf) so clients can save the file without putting the base64 payload into model text context.",
     endpoint: "GET /v1/user/:userId/invoice/:id/pdf",
     inputSchema: { invoiceId: idString("Invoice ID.") },
     handler: (args, client) =>
       client.get(client.userPath(`/invoice/${pathSegment(str(args.invoiceId), "invoiceId")}/pdf`)),
+    formatResult: formatInvoicePdfResult,
   }),
 ];
 

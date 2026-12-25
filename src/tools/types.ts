@@ -1,3 +1,4 @@
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { ZodRawShape } from "zod";
 import type { WebSupportClient } from "../client.js";
 
@@ -27,6 +28,11 @@ export interface ToolDefinition<Shape extends ZodRawShape = ZodRawShape> {
   inputSchema: Shape;
   annotations: ToolAnnotations;
   handler: (args: Record<string, unknown>, client: WebSupportClient) => Promise<unknown>;
+  /**
+   * Optional custom MCP result. Default is pretty-printed JSON in a single text block.
+   * Used by `websupport_invoice_pdf` to return an embedded PDF resource.
+   */
+  formatResult?: (result: unknown, args: Record<string, unknown>) => CallToolResult;
 }
 
 export const READ_ONLY_ANNOTATIONS: ToolAnnotations = {
