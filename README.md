@@ -17,6 +17,16 @@ npm test
 npm run smoke   # builds and runs a real stdio handshake (initialize + tools/list)
 ```
 
+## Obtaining WebSupport API credentials
+
+Follow these steps to create the API key and secret used by this connector. Official guide: [API keys](https://www.websupport.sk/podpora/kb/api-keys/).
+
+1. Sign in to [WebAdmin](https://admin.websupport.sk).
+2. Click your **account name** in the top right and choose **Security & login** (**Zabezpečenie a prihlásenie**).
+3. In the left menu, open **API authentication** (**API autentifikácia**).
+4. Click **Generate new API access** (**Vygenerovať nový API prístup**) and choose standard API access (not DynDNS, which is only for dynamic IP updates).
+5. From the generated key details, copy **Identifier** (**Identifikátor** → `WEBSUPPORT_API_KEY`) and **Secret key** (**Tajný kľúč** → `WEBSUPPORT_API_SECRET`).
+
 ## Configuration
 
 | Variable | Required | Description |
@@ -73,8 +83,8 @@ Verified from the official docs ([v1 intro](https://rest.websupport.sk/docs/v1.i
 | `websupport_order_services_list` | `GET /v1/order/:market` (public) |
 | `websupport_zones_list` | `GET /v1/user/:id/zone` (`page`, `pagesize`) |
 | `websupport_zone_get` | `GET /v1/user/:id/zone/:domain_name` |
-| `websupport_dns_zone_get` | `GET /v2/service/{service}/dns/zone` |
-| `websupport_dns_records_list` | `GET /v2/service/{service}/dns/record` (paging, sorting, `filters[...]`) |
+| `websupport_dns_zone_get` | `GET /v2/service/{service}/dns/zone` (`service` = numeric service/zone ID, not the domain name) |
+| `websupport_dns_records_list` | `GET /v2/service/{service}/dns/record` (paging, sorting, `filters[...]`; `service` = numeric service/zone ID, not the domain name) |
 | `websupport_hostings_list` | `GET /v1/user/:id/hosting` (`page`, `pagesize`) |
 | `websupport_hosting_get` | `GET /v1/user/:id/hosting/:id-or-uuid` |
 | `websupport_vhosts_list` | `GET /v1/user/:id/hosting/:id/vhost` |
@@ -93,6 +103,8 @@ Verified from the official docs ([v1 intro](https://rest.websupport.sk/docs/v1.i
 | `websupport_vps_traffic_stats` | `GET /v1/user/:id/vps/:id-or-name/traffic-stats` (`interval`, `length`) |
 
 Every tool is annotated `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`.
+
+For `websupport_dns_zone_get` and `websupport_dns_records_list`, `service` must be the **numeric service/zone ID** from `websupport_zones_list` or `websupport_services_list`. Passing a domain name returns HTTP 404 from WebSupport API v2; the numeric service ID returns HTTP 200.
 
 ## Project layout
 

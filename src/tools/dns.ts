@@ -14,7 +14,10 @@ export const DNS_FILTER_TYPES = DNS_RECORD_TYPES.filter((t) => t !== "DNSSEC" &&
 const service = z
   .string()
   .min(1)
-  .describe("Service identifier of the zone/hosting as used by the v2 API (see websupport_services_list).");
+  .describe(
+    "Numeric service/zone ID of the DNS zone (from websupport_zones_list or websupport_services_list). " +
+      "Must be the numeric ID, not the domain name: WebSupport API v2 returns 404 for a domain name and 200 for the numeric service ID.",
+  );
 
 export const dnsTools: ToolDefinition[] = [
   defineReadTool({
