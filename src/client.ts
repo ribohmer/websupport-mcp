@@ -195,4 +195,19 @@ export class WebSupportClient {
   get<T = unknown>(path: string, query?: Query, auth = true): Promise<T> {
     return this.request<T>({ method: "GET", path, query, auth });
   }
+
+  /** POST JSON to `path`. Empty 204 responses are returned as `null`. */
+  post<T = unknown>(path: string, body?: unknown, query?: Query, auth = true): Promise<T> {
+    return this.request<T>({ method: "POST", path, query, body, auth });
+  }
+
+  /** PUT JSON to `path`. Empty 204 responses are returned as `null`. */
+  put<T = unknown>(path: string, body?: unknown, query?: Query): Promise<T> {
+    return this.request<T>({ method: "PUT", path, query, body });
+  }
+
+  /** DELETE `path`. Empty 204 responses are returned as `null`. */
+  delete<T = unknown>(path: string, query?: Query): Promise<T> {
+    return this.request<T>({ method: "DELETE", path, query });
+  }
 }

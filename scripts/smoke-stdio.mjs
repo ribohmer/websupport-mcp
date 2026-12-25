@@ -8,6 +8,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const env = { ...process.env };
 delete env.WEBSUPPORT_API_KEY;
 delete env.WEBSUPPORT_API_SECRET;
+delete env.WEBSUPPORT_ALLOW_WRITE;
+delete env.WEBSUPPORT_ALLOW_DESTRUCTIVE;
 
 const child = spawn(process.execPath, [path.join(root, "dist", "index.js")], {
   cwd: root,

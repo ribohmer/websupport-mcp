@@ -57,15 +57,32 @@ const EXPECTED_ENDPOINTS: Record<string, string> = {
   websupport_vps_traffic_stats: "GET /v1/user/:id/vps/:id-or-name/traffic-stats",
 };
 
+const WAVE2_ENDPOINTS: Record<string, string> = {
+  websupport_order_create: "POST /v1/user/:id/order",
+  websupport_dns_record_create: "POST /v2/service/{service}/dns/record",
+  websupport_dns_record_update: "PUT /v2/service/{service}/dns/record/{record}",
+  websupport_dns_record_delete: "DELETE /v2/service/{service}/dns/record/{record}",
+  websupport_database_create: "POST /v1/user/:id/hosting/:id/db",
+  websupport_database_delete: "DELETE /v1/user/:id/hosting/:id/db/:id",
+  websupport_ftp_account_create: "POST /v2/service/{service}/ftp-account",
+  websupport_ftp_account_update: "PUT /v2/service/{service}/ftp-account/{ftpAccount}",
+  websupport_ftp_account_delete: "DELETE /v2/service/{service}/ftp-account/{ftpAccount}",
+  websupport_vps_reboot: "PUT /v1/user/:id/vps/:id-or-name/reboot",
+  websupport_vps_snapshot_create: "POST /v1/user/:id/vps/:id-or-name/snapshot",
+  websupport_vps_snapshot_restore: "POST /v1/user/:id/vps/:id-or-name/snapshot/:snapshot-name",
+  websupport_vps_snapshot_delete: "DELETE /v1/user/:id/vps/:id-or-name/snapshot/:snapshot-name",
+};
+
 describe("tool registry", () => {
-  it("contains exactly the expected Wave 1 tools mapped to documented endpoints", () => {
+  it("contains exactly the expected Wave 1 and Wave 2 tools mapped to documented endpoints", () => {
     const actual = Object.fromEntries(ALL_TOOLS.map((t) => [t.name, t.endpoint]));
-    expect(actual).toEqual(EXPECTED_ENDPOINTS);
+    expect(actual).toEqual({ ...EXPECTED_ENDPOINTS, ...WAVE2_ENDPOINTS });
   });
 
   it("marks every Wave 1 tool as read tier with read-only annotations", () => {
-    for (const t of ALL_TOOLS) {
-      expect(t.risk).toBe("read");
+    const readTools = ALL_TOOLS.filter((t) => t.risk === "read");
+    expect(readTools).toHaveLength(30);
+    for (const t of readTools) {
       expect(t.annotations.readOnlyHint).toBe(true);
       expect(t.annotations.destructiveHint).toBe(false);
       expect(t.annotations.idempotentHint).toBe(true);

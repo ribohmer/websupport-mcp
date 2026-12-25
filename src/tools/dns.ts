@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { pathSegment, type Query } from "../client.js";
-import { defineReadTool, type ToolDefinition } from "./types.js";
-import { idString, pick, v1Pagination, v2Pagination } from "./common.js";
+import { defineDestructiveTool, defineReadTool, defineWriteTool, type ToolDefinition } from "./types.js";
+import { confirmFlag, idString, pick, pickBody, requireConfirm, v1Pagination, v2Pagination } from "./common.js";
 
 const str = (v: unknown) => String(v);
 
@@ -71,6 +71,72 @@ export const dnsTools: ToolDefinition[] = [
       const query: Query = pick(args, ["page", "rowsPerPage", "sortBy", "descending"]);
       if (args.filters && typeof args.filters === "object") query.filters = args.filters as Query[string];
       return client.get(`/v2/service/${pathSegment(str(args.service), "service")}/dns/record`, query);
+    },
+  }),
+  defineWriteTool({
+    name: "websupport_dns_record_create",
+    title: "Create DNS record (v2)",
+    description:
+      "Creates a DNS record in a service zone (v2). Supported types: A, AAAA, ANAME, CAA, CNAME, DNSSEC, MX, NS, SRV, TXT, CERT, LOC, SSHFP, TLSA, DS. " +
+      "Successful creates return HTTP 204 with an empty body. Changes apply immediately on WebSupport DNS servers but may be cached elsewhere.",
+    endpoint: "POST /v2/service/{service}/dns/record",
+    annotations: { idempotentHint: false },
+    inputSchema: {
+      service,
+      type: z.enum(DNS_RECORD_TYPES).describe("DNS record type."),
+      name: z.string().min(1).describe("Record name: subdomain or @ for the zone apex."),
+      content: z.string().nullable().optional().describe("Record content (IP, hostname, text, ...). Nullable per the v2 OpenAPI schema."),
+      ttl: z.number().int().optional().describe("Time to live in seconds."),
+      priority: z.number().int().nullable().optional().describe("Priority (MX, SRV, ...)."),
+      port: z.number().int().nullable().optional().describe("Port (SRV)."),
+      weight: z.number().int().nullable().optional().describe("Weight (SRV)."),
+    },
+    handler: (args, client) =>
+      client.post(
+        `/v2/service/${pathSegment(str(args.service), "service")}/dns/record`,
+        pickBody(args, ["type", "name", "content", "ttl", "priority", "port", "weight"]),
+      ),
+  }),
+  defineWriteTool({
+    name: "websupport_dns_record_update",
+    title: "Update DNS record (v2)",
+    description:
+      "Updates an existing DNS record (v2). Record type cannot be changed. `record` is the numeric record ID. Successful updates return HTTP 204.",
+    endpoint: "PUT /v2/service/{service}/dns/record/{record}",
+    annotations: { idempotentHint: true },
+    inputSchema: {
+      service,
+      record: idString("Numeric DNS record ID."),
+      name: z.string().min(1).optional().describe("Record name: subdomain or @ for the zone apex."),
+      content: z.string().nullable().optional().describe("Record content."),
+      ttl: z.number().int().optional().describe("Time to live in seconds."),
+      priority: z.number().int().nullable().optional().describe("Priority (MX, SRV, ...)."),
+      port: z.number().int().nullable().optional().describe("Port (SRV)."),
+      weight: z.number().int().nullable().optional().describe("Weight (SRV)."),
+    },
+    handler: (args, client) =>
+      client.put(
+        `/v2/service/${pathSegment(str(args.service), "service")}/dns/record/${pathSegment(str(args.record), "record")}`,
+        pickBody(args, ["name", "content", "ttl", "priority", "port", "weight"]),
+      ),
+  }),
+  defineDestructiveTool({
+    name: "websupport_dns_record_delete",
+    title: "Delete DNS record (v2)",
+    description:
+      "Deletes a DNS record (v2). Requires confirm: true. `record` is the numeric record ID. Successful deletes return HTTP 204.",
+    endpoint: "DELETE /v2/service/{service}/dns/record/{record}",
+    annotations: { idempotentHint: true },
+    inputSchema: {
+      service,
+      record: idString("Numeric DNS record ID."),
+      confirm: confirmFlag,
+    },
+    handler: (args, client) => {
+      requireConfirm(args, "websupport_dns_record_delete");
+      return client.delete(
+        `/v2/service/${pathSegment(str(args.service), "service")}/dns/record/${pathSegment(str(args.record), "record")}`,
+      );
     },
   }),
 ];

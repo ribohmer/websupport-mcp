@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Query } from "../client.js";
+import { WebSupportConfigError } from "../errors.js";
 
 /** v1 pagination: `page` and `pagesize` (default page size is unlimited). */
 export const v1Pagination = {
@@ -28,4 +29,31 @@ export function pick(args: Record<string, unknown>, keys: readonly string[]): Qu
   const out: Query = {};
   for (const k of keys) if (args[k] !== undefined) out[k] = args[k] as Query[string];
   return out;
+}
+
+/** Copies defined keys into a JSON request body. */
+export function pickBody(args: Record<string, unknown>, keys: readonly string[]): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const k of keys) if (args[k] !== undefined) out[k] = args[k];
+  return out;
+}
+
+/** Required on every destructive tool. Handler still checks the value is `true`. */
+export const confirmFlag = z
+  .boolean()
+  .describe("Must be true to execute this destructive action. The call is refused otherwise.");
+
+/** Optional confirm used by order create: required only when `dryRun` is false. */
+export const optionalConfirmFlag = z
+  .boolean()
+  .optional()
+  .describe("Must be true to place a real (non-dry-run) order. Ignored when dryRun is true.");
+
+/** Refuses a destructive call unless `confirm` is exactly `true`. Does not perform I/O. */
+export function requireConfirm(args: Record<string, unknown>, action: string): void {
+  if (args.confirm !== true) {
+    throw new WebSupportConfigError(
+      `Refusing ${action}: pass confirm: true to execute this destructive operation.`,
+    );
+  }
 }

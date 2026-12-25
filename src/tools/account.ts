@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { pathSegment } from "../client.js";
-import { defineReadTool, type ToolDefinition } from "./types.js";
-import { idString, pick, v1Pagination } from "./common.js";
+import { defineDestructiveTool, defineReadTool, type ToolDefinition } from "./types.js";
+import { idString, optionalConfirmFlag, pick, requireConfirm, v1Pagination } from "./common.js";
 
 const str = (v: unknown) => String(v);
 
@@ -107,5 +107,39 @@ export const domainTools: ToolDefinition[] = [
     },
     handler: (args, client) =>
       client.get(`/v1/order/${pathSegment(str(args.market ?? "sk"), "market")}`, undefined, false),
+  }),
+  defineDestructiveTool({
+    name: "websupport_order_create",
+    title: "Create or dry-run an order",
+    description:
+      "Creates an order for new services (v1 POST /v1/user/:id/order). Defaults to dryRun: true, which sends ?dryRun=1 and only validates. " +
+      "A real paid order requires dryRun: false AND confirm: true. Each service object needs type plus the fields used by the matching validate endpoint.",
+    endpoint: "POST /v1/user/:id/order",
+    annotations: { idempotentHint: false },
+    inputSchema: {
+      services: z
+        .array(
+          z
+            .object({
+              type: z.string().min(1).describe("Service type, e.g. domain, credit or vps."),
+            })
+            .catchall(z.unknown()),
+        )
+        .min(1)
+        .describe("Services to order. Same attribute shape as the public validate endpoints."),
+      note: z.string().optional().describe("Optional note for the WebSupport helpdesk."),
+      dryRun: z
+        .boolean()
+        .default(true)
+        .describe("When true (default), sends ?dryRun=1 and does not place a paid order."),
+      confirm: optionalConfirmFlag,
+    },
+    handler: (args, client) => {
+      const dryRun = args.dryRun !== false;
+      if (!dryRun) requireConfirm(args, "websupport_order_create (dryRun: false)");
+      const body: Record<string, unknown> = { services: args.services };
+      if (args.note !== undefined) body.note = args.note;
+      return client.post(client.userPath("/order"), body, dryRun ? { dryRun: 1 } : undefined);
+    },
   }),
 ];

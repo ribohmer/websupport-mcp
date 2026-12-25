@@ -1,6 +1,7 @@
+import { z } from "zod";
 import { pathSegment } from "../client.js";
-import { defineReadTool, type ToolDefinition } from "./types.js";
-import { idString, pick, statsInterval } from "./common.js";
+import { defineDestructiveTool, defineReadTool, defineWriteTool, type ToolDefinition } from "./types.js";
+import { confirmFlag, idString, pick, requireConfirm, statsInterval } from "./common.js";
 
 const str = (v: unknown) => String(v);
 const vpsId = idString("VPS ID or name.");
@@ -48,5 +49,70 @@ export const vpsTools: ToolDefinition[] = [
     inputSchema: { vpsId, ...statsInterval },
     handler: (args, client) =>
       client.get(client.userPath(`/vps/${vp(args)}/traffic-stats`), pick(args, ["interval", "length"])),
+  }),
+  defineDestructiveTool({
+    name: "websupport_vps_reboot",
+    title: "Reboot VPS",
+    description: "Soft-reboots a VPS (v1 PUT). Requires confirm: true. This interrupts the running server.",
+    endpoint: "PUT /v1/user/:id/vps/:id-or-name/reboot",
+    annotations: { idempotentHint: false },
+    inputSchema: { vpsId, confirm: confirmFlag },
+    handler: (args, client) => {
+      requireConfirm(args, "websupport_vps_reboot");
+      return client.put(client.userPath(`/vps/${vp(args)}/reboot`));
+    },
+  }),
+  defineWriteTool({
+    name: "websupport_vps_snapshot_create",
+    title: "Create VPS snapshot",
+    description:
+      "Saves the current state of a VPS into a snapshot (v1 POST). Shut the server off first when possible; otherwise snapshot consistency is not guaranteed.",
+    endpoint: "POST /v1/user/:id/vps/:id-or-name/snapshot",
+    annotations: { idempotentHint: false },
+    inputSchema: {
+      vpsId,
+      description: z.string().optional().describe("Optional snapshot description."),
+    },
+    handler: (args, client) => {
+      const body = args.description !== undefined ? { description: args.description } : {};
+      return client.post(client.userPath(`/vps/${vp(args)}/snapshot`), body);
+    },
+  }),
+  defineDestructiveTool({
+    name: "websupport_vps_snapshot_restore",
+    title: "Restore VPS from snapshot",
+    description:
+      "Rolls a VPS back to the named snapshot (v1 POST). Requires confirm: true. This overwrites the current VPS state. Successful restores return HTTP 204.",
+    endpoint: "POST /v1/user/:id/vps/:id-or-name/snapshot/:snapshot-name",
+    annotations: { idempotentHint: false },
+    inputSchema: {
+      vpsId,
+      snapshotName: z.string().min(1).describe("Snapshot name from websupport_vps_snapshots_list."),
+      confirm: confirmFlag,
+    },
+    handler: (args, client) => {
+      requireConfirm(args, "websupport_vps_snapshot_restore");
+      return client.post(
+        client.userPath(`/vps/${vp(args)}/snapshot/${pathSegment(str(args.snapshotName), "snapshotName")}`),
+      );
+    },
+  }),
+  defineDestructiveTool({
+    name: "websupport_vps_snapshot_delete",
+    title: "Delete VPS snapshot",
+    description: "Deletes a VPS snapshot (v1 DELETE). Requires confirm: true. Successful deletes return HTTP 204.",
+    endpoint: "DELETE /v1/user/:id/vps/:id-or-name/snapshot/:snapshot-name",
+    annotations: { idempotentHint: true },
+    inputSchema: {
+      vpsId,
+      snapshotName: z.string().min(1).describe("Snapshot name from websupport_vps_snapshots_list."),
+      confirm: confirmFlag,
+    },
+    handler: (args, client) => {
+      requireConfirm(args, "websupport_vps_snapshot_delete");
+      return client.delete(
+        client.userPath(`/vps/${vp(args)}/snapshot/${pathSegment(str(args.snapshotName), "snapshotName")}`),
+      );
+    },
   }),
 ];

@@ -1,6 +1,7 @@
+import { z } from "zod";
 import { pathSegment } from "../client.js";
-import { defineReadTool, type ToolDefinition } from "./types.js";
-import { idString, pick, v1Pagination, v2Pagination } from "./common.js";
+import { defineDestructiveTool, defineReadTool, defineWriteTool, type ToolDefinition } from "./types.js";
+import { confirmFlag, idString, pick, pickBody, requireConfirm, v1Pagination, v2Pagination } from "./common.js";
 
 const str = (v: unknown) => String(v);
 const hostingId = idString("Hosting ID or UUID (see websupport_hostings_list).");
@@ -10,6 +11,46 @@ const ftpService = idString(
     "the parent pack ID returns HTTP 404 SupportHostingStorage model not found.",
 );
 const hp = (args: Record<string, unknown>) => pathSegment(str(args.hostingId), "hostingId");
+const ftpPath = (args: Record<string, unknown>) =>
+  `/v2/service/${pathSegment(str(args.service), "service")}/ftp-account`;
+
+const DB_TYPES = [
+  "mariadb114",
+  "mariadb105",
+  "mariadb103",
+  "mysql80",
+  "mysql57",
+  "postgresql100",
+  "postgresql14",
+  "postgresql18",
+] as const;
+
+const ftpAccountFields = {
+  login: z.string().min(1).optional().describe("FTP login, e.g. foo for foo.example.sk."),
+  password: z.string().min(1).optional().describe("FTP password."),
+  dir: z.string().optional().describe("Directory the account may access. Default /."),
+  disabled: z.boolean().nullable().optional().describe("Deactivate the account when true."),
+  ftpEnabled: z.boolean().nullable().optional().describe("Enable FTP. Default true."),
+  sshEnabled: z.boolean().nullable().optional().describe("Enable SFTP."),
+  countryCheck: z.boolean().nullable().optional().describe("Restrict access to selected countries."),
+  ipCheck: z.boolean().nullable().optional().describe("Restrict access to selected IP addresses."),
+  countries: z.array(z.string()).nullable().optional().describe("Allowed countries as ISO 3166-1 alpha-2 codes."),
+  ips: z.array(z.string()).nullable().optional().describe("Allowed IPs, e.g. 1.2.3.4 or 1.2.3.0/24."),
+  note: z.string().nullable().optional().describe("Optional note."),
+};
+const FTP_BODY_KEYS = [
+  "login",
+  "password",
+  "dir",
+  "disabled",
+  "ftpEnabled",
+  "sshEnabled",
+  "countryCheck",
+  "ipCheck",
+  "countries",
+  "ips",
+  "note",
+] as const;
 
 export const hostingTools: ToolDefinition[] = [
   defineReadTool({
@@ -115,5 +156,94 @@ export const hostingTools: ToolDefinition[] = [
     inputSchema: { hostingId, databaseId: idString("Database ID.") },
     handler: (args, client) =>
       client.get(client.userPath(`/hosting/${hp(args)}/db/${pathSegment(str(args.databaseId), "databaseId")}`)),
+  }),
+  defineWriteTool({
+    name: "websupport_database_create",
+    title: "Create database",
+    description:
+      "Creates a database on a hosting (v1). dbPassword is required when creating a new database user and must be omitted when assigning an existing user.",
+    endpoint: "POST /v1/user/:id/hosting/:id/db",
+    annotations: { idempotentHint: false },
+    inputSchema: {
+      hostingId,
+      domain: z.string().min(1).describe("Domain on the selected hosting (sometimes optional per the API)."),
+      dbName: z.string().min(1).describe("Database name."),
+      dbUser: z.string().min(1).describe("Database user."),
+      dbPassword: z.string().min(1).optional().describe("Password required when creating a new user."),
+      dbType: z.enum(DB_TYPES).describe("Database engine."),
+      defaultCollation: z.string().min(1).describe("Default character encoding, e.g. utf8_general_ci."),
+      note: z.string().optional().describe("Optional note."),
+    },
+    handler: (args, client) =>
+      client.post(
+        client.userPath(`/hosting/${hp(args)}/db`),
+        pickBody(args, ["domain", "dbName", "dbUser", "dbPassword", "dbType", "defaultCollation", "note"]),
+      ),
+  }),
+  defineDestructiveTool({
+    name: "websupport_database_delete",
+    title: "Delete database",
+    description: "Deletes a database of a hosting (v1). Requires confirm: true.",
+    endpoint: "DELETE /v1/user/:id/hosting/:id/db/:id",
+    annotations: { idempotentHint: true },
+    inputSchema: {
+      hostingId,
+      databaseId: idString("Database ID."),
+      confirm: confirmFlag,
+    },
+    handler: (args, client) => {
+      requireConfirm(args, "websupport_database_delete");
+      return client.delete(client.userPath(`/hosting/${hp(args)}/db/${pathSegment(str(args.databaseId), "databaseId")}`));
+    },
+  }),
+  defineWriteTool({
+    name: "websupport_ftp_account_create",
+    title: "Create FTP account (v2)",
+    description:
+      "Creates an FTP account on a hosting service (v2). `service` is the numeric Hosting Assignment ID. Successful creates return HTTP 204.",
+    endpoint: "POST /v2/service/{service}/ftp-account",
+    annotations: { idempotentHint: false },
+    inputSchema: {
+      service: ftpService,
+      ...ftpAccountFields,
+      login: z.string().min(1).describe("FTP login, e.g. foo for foo.example.sk."),
+      password: z.string().min(1).describe("FTP password."),
+    },
+    handler: (args, client) => client.post(ftpPath(args), pickBody(args, FTP_BODY_KEYS)),
+  }),
+  defineWriteTool({
+    name: "websupport_ftp_account_update",
+    title: "Update FTP account (v2)",
+    description:
+      "Updates an existing FTP account (v2). `service` is the numeric Hosting Assignment ID. Successful updates return HTTP 204.",
+    endpoint: "PUT /v2/service/{service}/ftp-account/{ftpAccount}",
+    annotations: { idempotentHint: true },
+    inputSchema: {
+      service: ftpService,
+      ftpAccount: idString("FTP account ID."),
+      ...ftpAccountFields,
+    },
+    handler: (args, client) =>
+      client.put(
+        `${ftpPath(args)}/${pathSegment(str(args.ftpAccount), "ftpAccount")}`,
+        pickBody(args, FTP_BODY_KEYS),
+      ),
+  }),
+  defineDestructiveTool({
+    name: "websupport_ftp_account_delete",
+    title: "Delete FTP account (v2)",
+    description:
+      "Deletes an FTP account (v2). Requires confirm: true. `service` is the numeric Hosting Assignment ID. Successful deletes return HTTP 204.",
+    endpoint: "DELETE /v2/service/{service}/ftp-account/{ftpAccount}",
+    annotations: { idempotentHint: true },
+    inputSchema: {
+      service: ftpService,
+      ftpAccount: idString("FTP account ID."),
+      confirm: confirmFlag,
+    },
+    handler: (args, client) => {
+      requireConfirm(args, "websupport_ftp_account_delete");
+      return client.delete(`${ftpPath(args)}/${pathSegment(str(args.ftpAccount), "ftpAccount")}`);
+    },
   }),
 ];

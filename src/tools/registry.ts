@@ -4,7 +4,7 @@ import { dnsTools } from "./dns.js";
 import { hostingTools } from "./hosting.js";
 import { vpsTools } from "./vps.js";
 
-/** Every tool the server knows about, regardless of policy. Wave 1: read-only tools only. */
+/** Every tool the server knows about, regardless of policy. */
 export const ALL_TOOLS: readonly ToolDefinition[] = [
   ...accountTools,
   ...domainTools,
@@ -14,9 +14,9 @@ export const ALL_TOOLS: readonly ToolDefinition[] = [
 ];
 
 export interface ToolPolicy {
-  /** Register write tools. Env: WEBSUPPORT_ALLOW_WRITE=1. Unused in Wave 1. */
+  /** Register write tools. Env: WEBSUPPORT_ALLOW_WRITE=1 or true. */
   allowWrite: boolean;
-  /** Register destructive tools. Env: WEBSUPPORT_ALLOW_DESTRUCTIVE=1. Unused in Wave 1. */
+  /** Register destructive tools. Env: WEBSUPPORT_ALLOW_DESTRUCTIVE=1 or true. Also requires allowWrite. */
   allowDestructive: boolean;
 }
 
