@@ -1,6 +1,6 @@
 {
   "name": "websupport-mcp",
-  "displayName": "WebSupport",
+  "displayName": "WebSupport MCP by RBH Technology",
   "version": "0.1.0",
   "description": "Unofficial community MCP connector by RBH Technology for WebSupport DNS records, hosting, mailboxes, VPS, domains, services and invoices. Read-only by default; writes and deletes are opt-in. Not affiliated with WebSupport.",
   "author": {
